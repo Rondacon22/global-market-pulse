@@ -49,7 +49,7 @@ async function registration() {
   try {
     return await Promise.race([
       navigator.serviceWorker.ready,
-      new Promise((resolve) => { setTimeout(() => resolve(null), 3000); }),
+      new Promise((resolve) => { setTimeout(() => resolve(null), 10000); }),
     ]);
   } catch {
     return null;
