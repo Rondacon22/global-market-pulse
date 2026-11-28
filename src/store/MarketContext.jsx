@@ -5,7 +5,8 @@ import { RANGES } from '../engine/metrics';
 import { DATA_CONFIG } from '../services/config';
 import { load, save } from '../utils/storage';
 import { chartTheme } from '../utils/colors';
-import { DEFAULT_NOTIFY_PREFS, filterForNotify, notifyAlerts } from '../services/notifications';
+import { DEFAULT_NOTIFY_PREFS, filterForNotify, notifyAlerts, syncPushSubscription } from '../services/notifications';
+import { TICK_MS, tickStartMs } from '../engine/simulator';
 
 const MarketContext = createContext(null);
 
@@ -55,6 +56,14 @@ export function MarketProvider({ children }) {
   const [tab, setTab] = useState('overview');
   const [flyTo, setFlyTo] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(Date.now());
+  // 'local' = browser-only simulation · 'connecting' · 'synced' = shared market from the alert server
+  // · 'scenario' = synced market changed locally via the Shock lab
+  const [syncStatus, setSyncStatus] = useState(service.server ? 'connecting' : 'local');
+  const [pushState, setPushState] = useState('off'); // off | active | error | unavailable
+  const syncRef = useRef(syncStatus);
+  syncRef.current = syncStatus;
+  const pushRef = useRef(pushState);
+  pushRef.current = pushState;
   const rulesRef = useRef(rules);
   rulesRef.current = rules;
 
@@ -94,22 +103,46 @@ export function MarketProvider({ children }) {
     if (toast) {
       pushToasts(raised);
       const { prefs, watchlist: wl } = notifyRef.current;
-      if (prefs.enabled) notifyAlerts(filterForNotify(raised, prefs, wl), prefs);
+      if (prefs.enabled && pushRef.current !== 'active') notifyAlerts(filterForNotify(raised, prefs, wl), prefs);
     }
   }, [pushToasts]);
 
-  // Seed the alert feed from the last two weeks of history (no toasts).
-  useEffect(() => {
-    const now = Date.now();
+  /** Rebuild the alert feed from the last two weeks of history (no toasts). */
+  const seedAlerts = useCallback(() => {
+    engine.active.clear();
+    engine.customState.clear();
+    const n = sim.length;
     const seeded = [];
-    for (let i = N - 14; i < N; i += 1) {
-      const t = now - (N - 1 - i) * DATA_CONFIG.refreshMs;
-      seeded.push(...engine.evaluate(sim, i, t));
+    for (let i = n - 14; i < n; i += 1) {
+      seeded.push(...engine.evaluate(sim, i, tickStartMs(sim.tick - (n - 1 - i))));
     }
-    seeded.push(...engine.evaluateCustom(sim, N - 1, rulesRef.current, now));
+    seeded.push(...engine.evaluateCustom(sim, n - 1, rulesRef.current, tickStartMs(sim.tick)));
+    setAlerts([]);
     ingest(seeded, { toast: false });
     setUnread(Math.min(seeded.length, 9));
+  }, [engine, ingest, sim]);
+
+  const resync = useCallback(async () => {
+    if (!service.server) return false;
+    setSyncStatus((s) => (s === 'synced' ? s : 'connecting'));
+    try {
+      await service.sync();
+      seedAlerts();
+      setSyncStatus('synced');
+      setLastUpdated(Date.now());
+      setVersion((v) => v + 1);
+      return true;
+    } catch (e) {
+      console.warn('[sync] falling back to local simulation:', e.message);
+      setSyncStatus('local');
+      return false;
+    }
+  }, [seedAlerts, service]);
+
+  useEffect(() => {
+    seedAlerts();
     service.init().then(() => setVersion((v) => v + 1));
+    resync();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -142,7 +175,8 @@ export function MarketProvider({ children }) {
     };
   }, [sim]);
 
-  const doRefresh = useCallback(async () => {
+  /** Local-only step (no server, or Shock-lab scenario). */
+  const localStep = useCallback(async () => {
     await service.refresh();
     const now = Date.now();
     const raised = [
@@ -154,16 +188,64 @@ export function MarketProvider({ children }) {
     setVersion((v) => v + 1);
   }, [engine, ingest, service, sim]);
 
-  // Auto-refresh loop.
+  /** Synced: advance to the shared clock's current tick, evaluating every tick passed. */
+  const catchUp = useCallback(async () => {
+    const target = service.targetTick();
+    const behind = target - sim.tick;
+    if (behind <= 0) return;
+    if (behind > 120) { await resync(); return; } // long sleep: reload instead of replaying
+    const raised = [];
+    sim.advanceTo(target, (s) => {
+      const t = tickStartMs(s.tick);
+      raised.push(...engine.evaluate(s, s.length - 1, t), ...engine.evaluateCustom(s, s.length - 1, rulesRef.current, t));
+    });
+    ingest(raised);
+    setLastUpdated(Date.now());
+    setVersion((v) => v + 1);
+  }, [engine, ingest, resync, service, sim]);
+
+  const doRefresh = useCallback(() => (syncRef.current === 'synced' ? catchUp() : localStep()), [catchUp, localStep]);
+
+  // Auto-refresh loop. Synced: aligned to the shared one-minute clock. Local: user-chosen interval.
   useEffect(() => {
-    if (livePaused) return undefined;
+    if (livePaused || syncStatus === 'connecting') return undefined;
+    if (syncStatus === 'synced') {
+      let timer;
+      const schedule = () => {
+        const next = tickStartMs(service.targetTick() + 1) + 1500;
+        setNextRefreshAt(next);
+        timer = setTimeout(() => { catchUp(); schedule(); }, Math.max(500, next - Date.now()));
+      };
+      catchUp();
+      schedule();
+      const onVisible = () => { if (document.visibilityState === 'visible') catchUp(); };
+      document.addEventListener('visibilitychange', onVisible);
+      return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
+    }
     setNextRefreshAt(Date.now() + refreshMs);
     const id = setInterval(() => {
-      doRefresh();
+      localStep();
       setNextRefreshAt(Date.now() + refreshMs);
     }, refreshMs);
     return () => clearInterval(id);
-  }, [refreshMs, livePaused, doRefresh]);
+  }, [refreshMs, livePaused, syncStatus, catchUp, localStep, service]);
+
+  // Keep the alert server's copy of this device's alert settings up to date (for push while closed).
+  useEffect(() => {
+    if (!service.server || syncStatus === 'connecting') return undefined;
+    const id = setTimeout(async () => {
+      const result = await syncPushSubscription({
+        server: service.server,
+        vapidPublicKey: service.vapidPublicKey,
+        enabled: notifyPrefs.enabled,
+        prefs: notifyPrefs,
+        watchlist,
+        rules,
+      });
+      setPushState(result);
+    }, 1200);
+    return () => clearTimeout(id);
+  }, [notifyPrefs, watchlist, rules, syncStatus, service]);
 
   // Time-slider replay.
   useEffect(() => {
@@ -209,8 +291,10 @@ export function MarketProvider({ children }) {
 
   const injectShock = useCallback((type, iso3) => {
     sim.injectShock(type, iso3);
-    doRefresh();
-  }, [doRefresh, sim]);
+    // A shock only changes this browser's copy, so leave the shared clock until "Back to live".
+    if (syncRef.current === 'synced') setSyncStatus('scenario');
+    localStep();
+  }, [localStep, sim]);
 
   const setRange = useCallback((id) => {
     setRangeId(id);
@@ -234,6 +318,7 @@ export function MarketProvider({ children }) {
     unread, markRead: () => setUnread(0),
     refreshMs, setRefreshMs, nextRefreshAt, livePaused, setLivePaused, refreshNow: doRefresh, lastUpdated,
     injectShock,
+    syncStatus, resync, pushState, tickMs: TICK_MS,
     tab, setTab,
     notifyPrefs, setNotifyPrefs,
   };

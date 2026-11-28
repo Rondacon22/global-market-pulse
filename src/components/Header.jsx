@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X } from 'lucide-react';
+import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2 } from 'lucide-react';
 import GlobalSearch from './GlobalSearch';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
@@ -8,23 +8,38 @@ import { Delta } from './ui';
 import { aggregate, isoListFor, pctChange } from '../engine/metrics';
 
 function LiveIndicator() {
-  const { nextRefreshAt, livePaused, setLivePaused, refreshNow, refreshMs, setRefreshMs, lastUpdated } = useMarket();
+  const { nextRefreshAt, livePaused, setLivePaused, refreshNow, refreshMs, setRefreshMs, lastUpdated, syncStatus, resync } = useMarket();
   const [, force] = useState(0);
   useEffect(() => {
     const id = setInterval(() => force((x) => x + 1), 1000);
     return () => clearInterval(id);
   }, []);
   const secs = Math.max(0, Math.ceil((nextRefreshAt - Date.now()) / 1000));
+  const synced = syncStatus === 'synced';
+  const scenario = syncStatus === 'scenario';
+  const label = livePaused ? 'PAUSED' : syncStatus === 'connecting' ? 'SYNCING' : scenario ? 'SCENARIO' : 'LIVE';
+  const tone = livePaused || syncStatus === 'connecting' ? 'text-faint' : scenario ? 'text-warn' : 'text-up';
+  const tip = synced
+    ? 'Live market shared with the alert server. A new trading session every minute.'
+    : scenario
+      ? 'You changed this market with the Shock lab. Alerts from it stay on this device.'
+      : 'Simulated locally in this browser. Each refresh advances one trading session.';
   return (
     <div className="flex items-center gap-1.5">
       <div
         className="flex h-8 items-center gap-2 rounded-lg border border-line bg-raised px-2.5"
-        title={`Last update ${new Date(lastUpdated).toLocaleTimeString()}. Each refresh advances the simulation by one trading session.`}
+        title={`${tip} Last update ${new Date(lastUpdated).toLocaleTimeString()}.`}
       >
-        <span className={`live-dot ${livePaused ? 'paused' : ''}`} />
-        <span className={`text-xs font-bold tracking-widest ${livePaused ? 'text-faint' : 'text-up'}`}>{livePaused ? 'PAUSED' : 'LIVE'}</span>
-        {!livePaused && <span className="num hidden text-xs text-muted md:inline">{secs}s</span>}
+        <span className={`live-dot ${livePaused || syncStatus === 'connecting' ? 'paused' : ''}`} style={scenario ? { background: 'rgb(var(--warn))' } : undefined} />
+        <span className={`text-xs font-bold tracking-widest ${tone}`}>{label}</span>
+        {!livePaused && syncStatus !== 'connecting' && <span className="num hidden text-xs text-muted md:inline">{secs}s</span>}
       </div>
+      {scenario && (
+        <button type="button" className="btn h-8 border-warn/50 px-2 text-xs" onClick={resync} title="Discard your scenario and return to the shared live market">
+          <Undo2 size={13} /> <span className="hidden sm:inline">Back to live</span>
+        </button>
+      )}
+      {!synced && !scenario && syncStatus !== 'connecting' && (
       <select
         className="hidden h-8 rounded-lg border border-line bg-raised px-1.5 text-xs text-muted lg:block"
         value={refreshMs}
@@ -36,6 +51,7 @@ function LiveIndicator() {
         <option value={15000}>Every 15s</option>
         <option value={5000}>Demo · 5s</option>
       </select>
+      )}
       <button type="button" className="icon-btn hidden sm:inline-flex" onClick={() => setLivePaused((p) => !p)} title={livePaused ? 'Resume live updates' : 'Pause live updates'} aria-label="Toggle live updates">
         {livePaused ? <Play size={14} /> : <Pause size={14} />}
       </button>

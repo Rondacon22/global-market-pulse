@@ -25,7 +25,7 @@ function ShockLab() {
   const [iso, setIso] = useState('PAK');
   return (
     <Section title="Scenario lab">
-      <p className="mb-2 text-xs text-muted">Inject a shock to see alerts, pulses and toasts fire.</p>
+      <p className="mb-2 text-xs text-muted">Inject a shock to see alerts, pulses and toasts fire. It only changes the market on this device; use <b>Back to live</b> to return.</p>
       <div className="space-y-2">
         <select className="input py-1.5 text-xs" value={type} onChange={(e) => setType(e.target.value)} aria-label="Shock type">
           {Object.entries(SHOCK_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}

@@ -1,0 +1,21 @@
+name = "gmp-alerts"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "MARKET"
+class_name = "Market"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Market"]
+
+# Safety net: re-arms the market alarm if it ever stops.
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+# Public half of the VAPID key pair (the private half is a secret: wrangler secret put VAPID_PRIVATE_KEY)
+VAPID_PUBLIC_KEY = "BB_8G9wTUbLw00UA7pYrSRzLXBUNLQXSk2KtoE3YupSVEhz_kvY76NjmV4snpIMpOryH-ddRfPOqqmBE6Plkt1c"
+VAPID_SUBJECT = "https://rondacon22.github.io/global-market-pulse/"
+ALLOWED_ORIGINS = "https://rondacon22.github.io,http://localhost:5173,http://localhost:4173"

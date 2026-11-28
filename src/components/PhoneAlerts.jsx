@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Smartphone, BellRing, BellOff, Send, Download, Share, PlusSquare, ShieldAlert, Check } from 'lucide-react';
+import { Smartphone, BellRing, BellOff, Send, Download, Share, PlusSquare, ShieldAlert, Check, Cloud, CloudOff } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
 import { SEVERITY } from '../engine/alertEngine';
-import { isIOS, isStandalone, isSupported, permission, requestPermission, sendTestNotification } from '../services/notifications';
+import { isIOS, isStandalone, isSupported, permission, requestPermission, sendTestNotification, sendServerTest } from '../services/notifications';
 import { Card, Segmented } from './ui';
 
 function Toggle({ id, label, hint, checked, onChange, disabled }) {
@@ -43,7 +43,8 @@ export function notifyStatus(prefs) {
 }
 
 export default function PhoneAlerts() {
-  const { notifyPrefs: prefs, setNotifyPrefs, watchlist } = useMarket();
+  const { notifyPrefs: prefs, setNotifyPrefs, watchlist, pushState, service } = useMarket();
+  const closedOk = pushState === 'active';
   const [perm, setPerm] = useState(permission());
   const [msg, setMsg] = useState('');
   const installEvt = useInstallPrompt();
@@ -123,9 +124,28 @@ export default function PhoneAlerts() {
             ) : (
               <>
                 <button type="button" className="btn" onClick={() => set({ enabled: false })}><BellOff size={14} /> Turn off</button>
-                <button type="button" className="btn" onClick={async () => flash((await sendTestNotification(prefs)) ? 'Test notification sent.' : 'Could not show a notification.')}><Send size={14} /> Send test</button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={async () => {
+                    if (closedOk) flash((await sendServerTest(service.server)) ? 'Test sent from the alert server. It should arrive in a few seconds.' : 'The server could not send a test. Try again in a minute.');
+                    else flash((await sendTestNotification(prefs)) ? 'Test notification sent.' : 'Could not show a notification.');
+                  }}
+                >
+                  <Send size={14} /> Send test
+                </button>
               </>
             )}
+          </div>
+        )}
+        {on && (
+          <div className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs ${closedOk ? 'border-up/30 bg-up/5' : 'border-line bg-raised'}`}>
+            {closedOk ? <Cloud size={15} className="mt-0.5 shrink-0 text-up" /> : <CloudOff size={15} className="mt-0.5 shrink-0 text-faint" />}
+            <span className="text-muted">
+              {closedOk && <><b className="text-fg">Works even when the app is closed.</b> The alert server watches the markets around the clock and pushes alerts to this device.</>}
+              {pushState === 'error' && <><b className="text-fg">Closed-app alerts aren't connected right now.</b> You'll still get alerts while the app is open. Reopen the app to retry.</>}
+              {(pushState === 'unavailable' || pushState === 'off') && <>Alerts arrive while the app is open or in the background. {service.server ? 'This browser doesn’t support push messages, so alerts stop when the app is closed.' : 'Closed-app alerts need the alert server.'}</>}
+            </span>
           </div>
         )}
         {msg && <p className="flex items-center gap-1.5 text-xs text-up animate-fadeUp"><Check size={13} /> {msg}</p>}
@@ -151,7 +171,7 @@ export default function PhoneAlerts() {
         </div>
 
         <p className="text-[11px] leading-snug text-faint">
-          Alerts are calculated in your browser, so notifications arrive while Market Pulse is open, including in the background. Nothing is sent once the app is fully closed. Settings are saved on this device. Tapping a notification opens the affected country.
+          Your settings, watchlist and custom rules are saved on this device{closedOk ? ' and on the alert server, which uses them to decide what to send' : ''}. Tapping a notification opens the affected country.
         </p>
       </div>
     </Card>

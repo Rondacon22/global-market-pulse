@@ -135,3 +135,81 @@ export function sendTestNotification(prefs) {
     data: { tab: 'alerts' },
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* Web Push via the alert server: notifications even when app closed  */
+/* ------------------------------------------------------------------ */
+
+export function pushSupported() {
+  return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
+}
+
+function b64urlToBytes(b64) {
+  const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+function sameKey(buf, b64) {
+  if (!buf) return false;
+  const a = new Uint8Array(buf);
+  const b = b64urlToBytes(b64);
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+async function postJson(url, body) {
+  return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+}
+
+/**
+ * Make the server's copy of this device match the user's settings.
+ * Returns 'active' | 'off' | 'error' | 'unavailable'.
+ */
+export async function syncPushSubscription({ server, vapidPublicKey, enabled, prefs, watchlist, rules }) {
+  if (!server || !pushSupported() || !vapidPublicKey) return 'unavailable';
+  const reg = await registration();
+  if (!reg?.pushManager) return 'unavailable';
+  let sub = null;
+  try { sub = await reg.pushManager.getSubscription(); } catch { /* ignore */ }
+
+  if (!enabled || permission() !== 'granted') {
+    if (sub) {
+      try { await postJson(`${server}/api/unsubscribe`, { endpoint: sub.endpoint }); } catch { /* ignore */ }
+      try { await sub.unsubscribe(); } catch { /* ignore */ }
+    }
+    return 'off';
+  }
+
+  try {
+    if (sub && !sameKey(sub.options?.applicationServerKey, vapidPublicKey)) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(vapidPublicKey) });
+    }
+    const res = await postJson(`${server}/api/subscribe`, {
+      subscription: sub.toJSON(),
+      prefs: { minSeverity: prefs.minSeverity, watchedOnly: prefs.watchedOnly, custom: prefs.custom, vibrate: prefs.vibrate },
+      watchlist: watchlist.countries,
+      rules: rules.filter((r) => r.enabled).map(({ id, name, iso3, metric, op, threshold, severity }) => ({ id, name, iso3, metric, op, threshold, severity })),
+    });
+    return res.ok ? 'active' : 'error';
+  } catch (e) {
+    console.warn('[push] subscription failed', e);
+    return 'error';
+  }
+}
+
+/** Ask the server to push a test notification to this device. */
+export async function sendServerTest(server) {
+  const reg = await registration();
+  const sub = await reg?.pushManager?.getSubscription();
+  if (!sub) return false;
+  try {
+    const res = await postJson(`${server}/api/test`, { endpoint: sub.endpoint });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

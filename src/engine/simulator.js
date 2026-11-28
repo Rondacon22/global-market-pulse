@@ -7,6 +7,11 @@
  * Series are mean-reverting random walks with occasional "shocks"
  * (crashes, inflation spikes, devaluations...) that ripple across metrics
  * and trigger alerts. One live tick == one new trading day appended.
+ *
+ * Determinism: ticks are aligned to a shared wall clock (EPOCH + n * TICK_MS) and
+ * every tick draws from its own seeded RNG. Given the same starting checkpoint,
+ * the browser and the alert server compute identical markets, so the phone and the
+ * push server always agree on what is happening.
  */
 import { COUNTRIES } from '../data/countries';
 import { CITIES } from '../data/cities';
@@ -15,6 +20,15 @@ import { TRENDING_CATALOG } from '../data/trending';
 import { mulberry32, gaussian, clamp } from './rng';
 
 export const HISTORY_DAYS = 365;
+/** Simulated trading session length in real time. */
+export const TICK_MS = 60_000;
+/** Shared clock origin for tick numbers. */
+export const EPOCH = Date.UTC(2026, 0, 1);
+/** Ticks replayed from a checkpoint to rebuild a full year of history (+ burn-in). */
+export const WARMUP = HISTORY_DAYS + 40;
+export const SEED = 20261128;
+export const wallTick = (now = Date.now()) => Math.floor((now - EPOCH) / TICK_MS);
+export const tickStartMs = (tick) => EPOCH + tick * TICK_MS;
 
 export const SHOCK_TYPES = {
   crash: { label: 'Equity sell-off', negative: true },
@@ -32,74 +46,176 @@ const SHOCK_WEIGHTS = { crash: 3, rally: 2, inflation: 2, devaluation: 2, confid
 
 const SERIES_KEYS = ['growth', 'inflation', 'spending', 'stock', 'fx', 'confidence', 'sentiment', 'supply'];
 
-function pushCapped(arr, v) {
+function pushCapped(arr, v, cap) {
   arr.push(v);
-  if (arr.length > HISTORY_DAYS) arr.shift();
+  if (arr.length > cap) arr.shift();
 }
 
+const tickRng = (seed, t) => mulberry32((seed ^ Math.imul(t + 1, 2654435761)) >>> 0);
+
 export class MarketSimulator {
-  constructor({ seed = 20261128, shockRate = 0.32 } = {}) {
-    this.rand = mulberry32(seed);
+  /**
+   * @param {object} o
+   * @param {number} [o.tick]        tick to simulate up to (default: current wall-clock tick)
+   * @param {object} [o.checkpoint]  start from this checkpoint instead of a fresh baseline
+   * @param {number} [o.historyCap]  how many ticks of history to keep (server keeps fewer)
+   * @param {number} [o.baselineTick] start from fresh conditions at this tick (default: tick − WARMUP)
+   */
+  constructor({ seed = SEED, shockRate = 0.3, tick = wallTick(), checkpoint = null, historyCap = HISTORY_DAYS, baselineTick = null } = {}) {
+    this.seed = seed;
     this.shockRate = shockRate;
+    this.historyCap = historyCap;
     this.countries = {};
     this.cities = {};
     this.trending = {};
     this.shocks = [];
     this.shockSeq = 0;
+    this.tick = 0;
     this.tickCount = 0;
     this.lastUpdated = Date.now();
     this.listeners = new Set();
-    this.init();
+    this.rand = tickRng(seed, 0);
+    this.buildStructures();
+    if (checkpoint) this.restore(checkpoint);
+    else this.baseline(baselineTick ?? tick - WARMUP);
+    this.advanceTo(tick);
   }
 
   n() {
     return gaussian(this.rand);
   }
 
-  init() {
+  buildStructures() {
     COUNTRIES.forEach((meta) => {
       const emerging = meta.gdpPerCapita < 20000;
-      const base = {
-        growth: meta.baseGrowth,
-        inflation: meta.baseInflation,
-        spending: meta.baseGrowth * 0.9 + Math.min(meta.baseInflation, 15) * 0.6 + 0.5,
-        stock: 1000 + this.rand() * 9000,
-        fx: 100,
-        confidence: 50 + 4 * (meta.baseGrowth - 2) - 0.4 * (Math.min(meta.baseInflation, 30) - 3),
-        sentiment: 0.05,
-        supply: 28,
-      };
-      const sectors = {};
-      SECTORS.forEach((s) => {
-        sectors[s.id] = meta.baseGrowth + s.bias + (SECTOR_TILTS[meta.iso3]?.[s.id] || 0);
-      });
       this.countries[meta.iso3] = {
         meta,
         vol: emerging ? 0.0125 : 0.0085,
         fxVol: emerging ? 0.0045 : 0.0028,
-        cur: { ...base, sectors },
+        cur: null,
         hist: Object.fromEntries(SERIES_KEYS.map((k) => [k, []])),
         sectorHist: Object.fromEntries(SECTORS.map((s) => [s.id, []])),
         lastRet: 0,
       };
     });
-    CITIES.forEach((city) => {
-      this.cities[city.id] = { meta: city, cur: 100, hist: [] };
-    });
-    TRENDING_CATALOG.forEach((t) => {
-      this.trending[t.id] = { meta: t, cur: t.base, hist: [] };
-    });
+    CITIES.forEach((city) => { this.cities[city.id] = { meta: city, cur: 100, hist: [] }; });
+    TRENDING_CATALOG.forEach((t) => { this.trending[t.id] = { meta: t, cur: t.base, hist: [] }; });
+  }
 
-    // Warm-up: burn-in then fill a full year of history.
-    const total = HISTORY_DAYS + 40;
-    for (let d = 0; d < total; d += 1) {
-      if (d === total - 7) {
-        // Guarantee a few fresh shocks so the alert feed is populated on load.
-        ['crash', 'devaluation', 'inflation', 'supply', 'rally'].forEach((t) => this.spawnShock(t));
-      }
-      this.step(d < total - 7 ? 0.22 : 0.18);
+  clearHistory() {
+    Object.values(this.countries).forEach((c) => {
+      SERIES_KEYS.forEach((k) => { c.hist[k].length = 0; });
+      SECTORS.forEach((s) => { c.sectorHist[s.id].length = 0; });
+    });
+    Object.values(this.cities).forEach((c) => { c.hist.length = 0; });
+    Object.values(this.trending).forEach((t) => { t.hist.length = 0; });
+  }
+
+  /** Fresh starting conditions at tick `t` (deterministic). */
+  baseline(t) {
+    const rand = tickRng(this.seed ^ 0x5eed, t);
+    Object.values(this.countries).forEach((c) => {
+      const { meta } = c;
+      const sectors = {};
+      SECTORS.forEach((s) => { sectors[s.id] = meta.baseGrowth + s.bias + (SECTOR_TILTS[meta.iso3]?.[s.id] || 0); });
+      c.cur = {
+        growth: meta.baseGrowth,
+        inflation: meta.baseInflation,
+        spending: meta.baseGrowth * 0.9 + Math.min(meta.baseInflation, 15) * 0.6 + 0.5,
+        stock: 1000 + rand() * 9000,
+        fx: 100,
+        confidence: 50 + 4 * (meta.baseGrowth - 2) - 0.4 * (Math.min(meta.baseInflation, 30) - 3),
+        sentiment: 0.05,
+        supply: 28,
+        sectors,
+      };
+      c.lastRet = 0;
+    });
+    Object.values(this.cities).forEach((c) => { c.cur = 100; });
+    Object.values(this.trending).forEach((x) => { x.cur = x.meta.base; });
+    this.shocks = [];
+    this.shockSeq = 0;
+    this.tick = t;
+    this.clearHistory();
+  }
+
+  /** Compact, JSON-safe snapshot of the current state (no history). */
+  checkpoint() {
+    const c = {};
+    Object.values(this.countries).forEach((x) => {
+      c[x.meta.iso3] = [...SERIES_KEYS.map((k) => x.cur[k]), ...SECTORS.map((s) => x.cur.sectors[s.id]), x.lastRet];
+    });
+    return {
+      t: this.tick,
+      q: this.shockSeq,
+      s: this.shocks.map((k) => [k.id, k.type, k.iso3, k.sector, k.days, k.total, k.mag]),
+      c,
+      y: Object.values(this.cities).map((x) => x.cur),
+      r: Object.values(this.trending).map((x) => x.cur),
+    };
+  }
+
+  /** Load a checkpoint's state. History is cleared; call advanceTo() to rebuild it. */
+  restore(cp) {
+    Object.values(this.countries).forEach((x) => {
+      const row = cp.c[x.meta.iso3];
+      const cur = { sectors: {} };
+      SERIES_KEYS.forEach((k, i) => { cur[k] = row[i]; });
+      SECTORS.forEach((s, i) => { cur.sectors[s.id] = row[SERIES_KEYS.length + i]; });
+      x.cur = cur;
+      x.lastRet = row[SERIES_KEYS.length + SECTORS.length];
+    });
+    Object.values(this.cities).forEach((x, i) => { x.cur = cp.y[i]; });
+    Object.values(this.trending).forEach((x, i) => { x.cur = cp.r[i]; });
+    this.shocks = cp.s.map(([id, type, iso3, sector, days, total, mag]) => ({ id, type, iso3, sector, days, total, mag }));
+    this.shockSeq = cp.q;
+    this.tick = cp.t;
+    this.clearHistory();
+  }
+
+  /**
+   * Rebuild state + history directly from consecutive checkpoints (oldest first)
+   * without re-simulating. Used by the server after a cold start.
+   */
+  loadFromCheckpoints(rows) {
+    this.clearHistory();
+    rows.forEach((cp) => { this.restoreValuesOnly(cp); this.recordHistory(); });
+    const last = rows[rows.length - 1];
+    this.shocks = last.s.map(([id, type, iso3, sector, days, total, mag]) => ({ id, type, iso3, sector, days, total, mag }));
+  }
+
+  restoreValuesOnly(cp) {
+    Object.values(this.countries).forEach((x) => {
+      const row = cp.c[x.meta.iso3];
+      const cur = x.cur || { sectors: {} };
+      SERIES_KEYS.forEach((k, i) => { cur[k] = row[i]; });
+      cur.sectors = cur.sectors || {};
+      SECTORS.forEach((s, i) => { cur.sectors[s.id] = row[SERIES_KEYS.length + i]; });
+      x.cur = cur;
+      x.lastRet = row[SERIES_KEYS.length + SECTORS.length];
+    });
+    Object.values(this.cities).forEach((x, i) => { x.cur = cp.y[i]; });
+    Object.values(this.trending).forEach((x, i) => { x.cur = cp.r[i]; });
+    this.tick = cp.t;
+    this.shockSeq = cp.q;
+  }
+
+  recordHistory() {
+    const cap = this.historyCap;
+    Object.values(this.countries).forEach((c) => {
+      SECTORS.forEach((s) => pushCapped(c.sectorHist[s.id], c.cur.sectors[s.id], cap));
+      SERIES_KEYS.forEach((k) => pushCapped(c.hist[k], c.cur[k], cap));
+    });
+    Object.values(this.cities).forEach((c) => pushCapped(c.hist, c.cur, cap));
+    Object.values(this.trending).forEach((t) => pushCapped(t.hist, t.cur, cap));
+  }
+
+  /** Step forward until `target` tick. `onTick(sim)` runs after each step. */
+  advanceTo(target, onTick) {
+    while (this.tick < target) {
+      this.step();
+      if (onTick) onTick(this);
     }
-    this.tickCount = 0;
   }
 
   pickWeightedShock() {
@@ -170,6 +286,8 @@ export class MarketSimulator {
   }
 
   step(shockRate = this.shockRate) {
+    this.tick += 1;
+    this.rand = tickRng(this.seed, this.tick);
     if (this.rand() < shockRate) this.spawnShock();
 
     Object.values(this.countries).forEach((c) => {
@@ -200,21 +318,18 @@ export class MarketSimulator {
         let supplyDrag = 0;
         if (s.id === 'retail' || s.id === 'fmcg') supplyDrag = -(cur.supply - 28) * 0.003;
         cur.sectors[s.id] += 0.05 * (target - cur.sectors[s.id]) + s.vol * n() + (sh.sectors[s.id] || 0) + supplyDrag;
-        pushCapped(c.sectorHist[s.id], cur.sectors[s.id]);
       });
-      SERIES_KEYS.forEach((k) => pushCapped(c.hist[k], cur[k]));
     });
 
     Object.values(this.cities).forEach((city) => {
       const parent = this.countries[city.meta.iso3];
       city.cur *= 1 + 0.75 * parent.lastRet + 0.004 * this.n();
-      pushCapped(city.hist, city.cur);
     });
 
     Object.values(this.trending).forEach((t) => {
       t.cur += 0.06 * (t.meta.base - t.cur) + 1.6 * this.n();
-      pushCapped(t.hist, t.cur);
     });
+    this.recordHistory();
 
     this.shocks.forEach((s) => { s.days -= 1; });
     this.shocks = this.shocks.filter((s) => s.days > -10); // keep briefly for "recent shocks" display
@@ -242,5 +357,9 @@ export class MarketSimulator {
 
   get length() {
     return this.countries.USA.hist.growth.length;
+  }
+
+  get oldestTick() {
+    return this.tick - this.length + 1;
   }
 }

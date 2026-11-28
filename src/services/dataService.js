@@ -11,7 +11,7 @@
  *                  from Finnhub and news sentiment from News API, blended
  *                  into the latest data point on each refresh.
  */
-import { MarketSimulator } from '../engine/simulator';
+import { MarketSimulator, wallTick, HISTORY_DAYS } from '../engine/simulator';
 import { DATA_CONFIG } from './config';
 import { fetchDemographics } from './adapters/worldBank';
 import { fetchImfSeries, IMF_SERIES } from './adapters/imf';
@@ -21,6 +21,29 @@ import { countrySentiment } from './adapters/news';
 export function createDataService() {
   const sim = new MarketSimulator();
   const status = { source: DATA_CONFIG.source, hydrated: [], errors: [] };
+  const server = DATA_CONFIG.alertServer;
+  let offset = 0; // server tick − local wall tick (corrects clock skew)
+  let vapidPublicKey = null;
+
+  /** Load the authoritative market from the alert server (same seeds, same clock). */
+  async function sync() {
+    if (!server) throw new Error('No alert server configured');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(`${server}/api/sync`, { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) throw new Error(`sync ${res.status}`);
+      const data = await res.json();
+      sim.historyCap = HISTORY_DAYS;
+      sim.restore(data.checkpoint);
+      sim.advanceTo(data.tick);
+      offset = data.tick - wallTick();
+      vapidPublicKey = data.vapidPublicKey || null;
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   async function hydrateReferenceData() {
     const isos = Object.keys(sim.countries);
@@ -71,6 +94,10 @@ export function createDataService() {
   return {
     sim,
     status,
+    server,
+    sync,
+    get vapidPublicKey() { return vapidPublicKey; },
+    targetTick: () => wallTick() + offset,
     async init() {
       if (DATA_CONFIG.source === 'hybrid') await hydrateReferenceData();
     },
