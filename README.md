@@ -2,7 +2,7 @@
 
 A single-page dashboard that tracks global market trends as they happen. It's built for business analysts and students. It has a live heatmap of the world, a demographics module, smart alerts, sector tracking and a tool for comparing countries side by side.
 
-**Stack:** React 18 · Vite · Tailwind CSS · Leaflet (CARTO basemap + world-atlas polygons) · Recharts · html-to-image
+**Stack:** React 18 · Vite · Tailwind CSS · Leaflet (self-contained world-atlas country polygons, no tile server or API key) · Recharts · html-to-image
 
 ```bash
 npm install
@@ -12,7 +12,7 @@ npm run build    # production bundle in dist/
 
 ### Deploying
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which builds the app and publishes `dist/` to GitHub Pages. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions** once. The build uses relative paths (`base: './'`), so it works at any sub-path, such as `https://<user>.github.io/<repo>/`. Set `VITE_MAP_TILES=off` when building for hosts that block third-party images.
+Pushing to `main` runs `.github/workflows/deploy.yml`, which builds the app and publishes `dist/` to GitHub Pages. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions** once. The build uses relative paths (`base: './'`), so it works at any sub-path, such as `https://<user>.github.io/<repo>/`.
 
 ## What's inside
 

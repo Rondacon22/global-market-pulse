@@ -28,11 +28,6 @@ GEO.features.forEach((f) => {
 const BIG = new Set(['RUS', 'USA', 'CAN', 'CHN', 'BRA', 'AUS']);
 const SMALL = new Set(['SGP', 'QAT', 'ISR', 'ARE', 'CHE', 'NLD', 'LKA']);
 
-const TILES = {
-  dark: 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',
-  light: 'https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',
-};
-
 function scaleFor(metric, rangeDays) {
   return metric === 'stock' ? stockScaleFor(rangeDays) : METRICS[metric].scale;
 }
@@ -45,7 +40,6 @@ export default function MapView() {
   } = m;
   const elRef = useRef(null);
   const mapRef = useRef(null);
-  const tileRef = useRef(null);
   const geoRef = useRef(null);
   const cityLayerRef = useRef(null);
   const pulseLayerRef = useRef(null);
@@ -73,7 +67,7 @@ export default function MapView() {
   }, [activeAlerts]);
 
   // Keep latest values in a ref for Leaflet callbacks (tooltips).
-  live.current = { values, metric, metricDef, sector, alertByIso, sim, cursorIdx, range, select };
+  live.current = { values, metric, metricDef, sector, alertByIso, sim, cursorIdx, range, select, theme };
 
   // ---- init map once ----
   useEffect(() => {
@@ -85,10 +79,9 @@ export default function MapView() {
       worldCopyJump: false,
       maxBounds: [[-75, -220], [86, 220]],
       zoomSnap: 0.25,
-      attributionControl: true,
+      attributionControl: false,
       preferCanvas: false,
     });
-    map.attributionControl.setPrefix(false);
     mapRef.current = map;
 
     geoRef.current = L.geoJSON(GEO, {
@@ -158,22 +151,6 @@ export default function MapView() {
     ro.observe(elRef.current);
     return () => { ro.disconnect(); map.remove(); };
   }, []);
-
-  // ---- theme tiles ----
-  useEffect(() => {
-    const map = mapRef.current;
-    live.current.theme = theme;
-    if (import.meta.env.VITE_MAP_TILES === 'off') return;
-    if (tileRef.current) map.removeLayer(tileRef.current);
-    tileRef.current = L.tileLayer(TILES[theme], {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      crossOrigin: 'anonymous',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    }).addTo(map);
-    tileRef.current.bringToBack();
-    live.current.theme = theme;
-  }, [theme]);
 
   // ---- restyle countries, flash alerts ----
   useEffect(() => {
