@@ -1,0 +1,106 @@
+import { useState } from 'react';
+import { Map as MapIcon, Layers, Users, GitCompare, BellRing, Database } from 'lucide-react';
+import { MarketProvider, useMarket } from './store/MarketContext';
+import Header from './components/Header';
+import FilterBar from './components/FilterBar';
+import KpiCards from './components/KpiCards';
+import MapView from './components/MapView';
+import AlertPanel from './components/AlertPanel';
+import AlertsCenter from './components/AlertsCenter';
+import SectorDashboard, { SectorTracker, TrendingNow } from './components/SectorDashboard';
+import DemographicsPanel from './components/DemographicsPanel';
+import ComparisonTool from './components/ComparisonTool';
+import DetailPanel from './components/DetailPanel';
+import Toasts from './components/Toasts';
+import { DATA_CONFIG } from './services/config';
+
+const TABS = [
+  { id: 'overview', label: 'Live map', icon: MapIcon },
+  { id: 'sectors', label: 'Sectors & trends', icon: Layers },
+  { id: 'demographics', label: 'Demographics', icon: Users },
+  { id: 'compare', label: 'Compare', icon: GitCompare },
+  { id: 'alerts', label: 'Alerts', icon: BellRing },
+];
+
+function Tabs() {
+  const { tab, setTab, activeAlerts, markRead } = useMarket();
+  return (
+    <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 scroll-thin" aria-label="Sections">
+      {TABS.map((t) => {
+        const on = tab === t.id;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => { setTab(t.id); if (t.id === 'alerts') markRead(); }}
+            className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${on ? 'bg-panel text-fg shadow-[inset_0_0_0_1px_rgb(var(--line)),inset_0_-2px_0_rgb(var(--accent))]' : 'text-muted hover:bg-panel/60 hover:text-fg'}`}
+            aria-current={on ? 'page' : undefined}
+          >
+            <t.icon size={15} className={on ? 'text-accent' : ''} />
+            {t.label}
+            {t.id === 'alerts' && activeAlerts.length > 0 && (
+              <span className="num rounded-full bg-down/15 px-1.5 text-[11px] font-bold text-down">{activeAlerts.length}</span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function Overview() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <div className="min-w-0 xl:col-span-2"><MapView /></div>
+        <AlertPanel className="h-[520px] xl:h-auto xl:max-h-[668px]" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+        <div className="xl:col-span-3"><SectorTracker /></div>
+        <div className="xl:col-span-2"><TrendingNow limit={8} /></div>
+      </div>
+    </div>
+  );
+}
+
+function Shell() {
+  const { tab } = useMarket();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  return (
+    <div id="top" className="min-h-full">
+      <Header onToggleFilters={() => setFiltersOpen(true)} />
+      <div className="flex">
+        <FilterBar open={filtersOpen} onClose={() => setFiltersOpen(false)} />
+        <main className="min-w-0 flex-1 space-y-4 px-3 py-4 sm:px-5">
+          <KpiCards />
+          <Tabs />
+          <div key={tab} className="animate-fadeUp">
+            {tab === 'overview' && <Overview />}
+            {tab === 'sectors' && <SectorDashboard />}
+            {tab === 'demographics' && <DemographicsPanel />}
+            {tab === 'compare' && <ComparisonTool />}
+            {tab === 'alerts' && <AlertsCenter />}
+          </div>
+          <footer className="flex flex-col gap-1 border-t border-line pt-4 text-[11px] text-faint sm:flex-row sm:items-center sm:justify-between">
+            <span className="flex items-center gap-1.5">
+              <Database size={12} />
+              Data source: <b className="text-muted">{DATA_CONFIG.source === 'hybrid' ? 'World Bank + IMF reference data, simulated markets' : 'Simulated (realistic synthetic data)'}</b>
+              · each refresh = one trading session
+            </span>
+            <span>Adapters ready for World Bank, IMF, Alpha Vantage, Finnhub & News API · not investment advice</span>
+          </footer>
+        </main>
+      </div>
+      <DetailPanel />
+      <Toasts />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <MarketProvider>
+      <Shell />
+    </MarketProvider>
+  );
+}

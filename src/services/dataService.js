@@ -1,0 +1,82 @@
+/**
+ * DataService — single entry point the UI talks to.
+ *
+ * The UI only depends on the MarketStore shape exposed by MarketSimulator
+ * (countries[iso3].hist / sectorHist / meta, cities, trending) plus
+ * `tick()` and `subscribe()`. Any provider that fills that shape can be
+ * plugged in. Today:
+ *   - 'simulated': fully synthetic data (default)
+ *   - 'hybrid':    simulated markets, with reference data hydrated from
+ *                  World Bank + IMF, and (if keys exist) live index quotes
+ *                  from Finnhub and news sentiment from News API, blended
+ *                  into the latest data point on each refresh.
+ */
+import { MarketSimulator } from '../engine/simulator';
+import { DATA_CONFIG } from './config';
+import { fetchDemographics } from './adapters/worldBank';
+import { fetchImfSeries, IMF_SERIES } from './adapters/imf';
+import { finnhubQuote, INDEX_PROXIES } from './adapters/markets';
+import { countrySentiment } from './adapters/news';
+
+export function createDataService() {
+  const sim = new MarketSimulator();
+  const status = { source: DATA_CONFIG.source, hydrated: [], errors: [] };
+
+  async function hydrateReferenceData() {
+    const isos = Object.keys(sim.countries);
+    try {
+      const wb = await fetchDemographics(isos);
+      Object.entries(wb).forEach(([iso, fields]) => {
+        if (sim.countries[iso]) Object.assign(sim.countries[iso].meta, fields);
+      });
+      status.hydrated.push('World Bank');
+    } catch (e) {
+      status.errors.push(`World Bank: ${e.message}`);
+    }
+    try {
+      const inf = await fetchImfSeries(IMF_SERIES.inflation, isos);
+      Object.entries(inf).forEach(([iso, v]) => {
+        if (v != null && sim.countries[iso]) sim.countries[iso].meta.baseInflation = v;
+      });
+      status.hydrated.push('IMF');
+    } catch (e) {
+      status.errors.push(`IMF: ${e.message}`);
+    }
+  }
+
+  async function blendLiveQuotes() {
+    const { keys } = DATA_CONFIG;
+    const tasks = [];
+    if (keys.finnhub) {
+      Object.entries(INDEX_PROXIES).slice(0, 25).forEach(([iso, sym]) => {
+        tasks.push(finnhubQuote(sym).then((q) => {
+          const c = sim.countries[iso];
+          if (!c || q.changePct == null) return;
+          const h = c.hist.stock;
+          h[h.length - 1] = h[h.length - 2] * (1 + q.changePct / 100);
+        }).catch(() => {}));
+      });
+    }
+    if (keys.newsApi) {
+      ['US', 'GB', 'IN', 'DE', 'JP'].forEach((iso2) => {
+        tasks.push(countrySentiment(iso2).then((s) => {
+          const c = Object.values(sim.countries).find((x) => x.meta.iso2 === iso2);
+          if (c) c.hist.sentiment[c.hist.sentiment.length - 1] = s;
+        }).catch(() => {}));
+      });
+    }
+    await Promise.all(tasks);
+  }
+
+  return {
+    sim,
+    status,
+    async init() {
+      if (DATA_CONFIG.source === 'hybrid') await hydrateReferenceData();
+    },
+    async refresh() {
+      sim.step();
+      if (DATA_CONFIG.source === 'hybrid') await blendLiveQuotes();
+    },
+  };
+}

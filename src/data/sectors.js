@@ -1,0 +1,46 @@
+export const SECTORS = [
+  { id: 'technology', name: 'Technology', short: 'Tech', icon: 'Cpu', bias: 2.2, vol: 0.16 },
+  { id: 'energy', name: 'Energy', short: 'Energy', icon: 'Zap', bias: 0.4, vol: 0.2 },
+  { id: 'retail', name: 'Retail', short: 'Retail', icon: 'ShoppingBag', bias: 0.3, vol: 0.12 },
+  { id: 'fmcg', name: 'FMCG', short: 'FMCG', icon: 'ShoppingCart', bias: 0.6, vol: 0.08 },
+  { id: 'healthcare', name: 'Healthcare', short: 'Health', icon: 'HeartPulse', bias: 1.4, vol: 0.09 },
+  { id: 'realestate', name: 'Real Estate', short: 'Real Est.', icon: 'Building2', bias: -0.6, vol: 0.14 },
+  { id: 'finance', name: 'Finance', short: 'Finance', icon: 'Landmark', bias: 0.5, vol: 0.13 },
+  { id: 'agriculture', name: 'Agriculture', short: 'Agri', icon: 'Wheat', bias: 0.2, vol: 0.15 },
+];
+
+export const SECTOR_BY_ID = Object.fromEntries(SECTORS.map((s) => [s.id, s]));
+
+/** Country-specific sector tilts (percentage points added to baseline sector growth). */
+export const SECTOR_TILTS = {
+  USA: { technology: 2.5, finance: 0.8, healthcare: 0.8 },
+  KOR: { technology: 2.2 },
+  ISR: { technology: 3.0 },
+  CHN: { technology: 1.5, realestate: -3.5 },
+  JPN: { technology: 0.8, healthcare: 1.0 },
+  IND: { technology: 2.6, retail: 1.8, finance: 1.2 },
+  SAU: { energy: 2.4, realestate: 2.0 },
+  ARE: { realestate: 3.0, finance: 1.6, energy: 1.0 },
+  QAT: { energy: 2.5 },
+  RUS: { energy: 1.2, technology: -1.5 },
+  NGA: { energy: 1.5, finance: 1.6, technology: 2.0 },
+  KEN: { agriculture: 1.5, technology: 2.4 },
+  ETH: { agriculture: 2.0 },
+  PAK: { agriculture: 1.0, retail: -0.5, technology: 1.6 },
+  BGD: { fmcg: 1.5 },
+  VNM: { technology: 2.0, retail: 1.6 },
+  IDN: { retail: 1.8, fmcg: 1.2 },
+  PHL: { retail: 1.2, finance: 1.0 },
+  GBR: { finance: 1.0, realestate: -1.0 },
+  CHE: { finance: 1.2, healthcare: 1.6 },
+  SGP: { finance: 1.5, technology: 1.0 },
+  DEU: { energy: -1.2, technology: -0.4 },
+  BRA: { agriculture: 2.2, energy: 0.8 },
+  ARG: { agriculture: 2.5, retail: -2.0 },
+  AUS: { energy: 0.8, realestate: 0.8 },
+  NZL: { agriculture: 1.6 },
+  EGY: { realestate: 1.4 },
+  TUR: { retail: 1.0, realestate: 1.0 },
+  MEX: { retail: 0.6, energy: -0.6 },
+  CHL: { energy: 1.0 },
+};

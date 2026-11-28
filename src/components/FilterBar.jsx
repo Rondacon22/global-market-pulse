@@ -1,0 +1,122 @@
+import { useState } from 'react';
+import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye } from 'lucide-react';
+import { useMarket } from '../store/MarketContext';
+import { METRIC_LIST, RANGES } from '../engine/metrics';
+import { REGIONS, COUNTRIES } from '../data/countries';
+import { SECTORS } from '../data/sectors';
+import { SHOCK_TYPES } from '../engine/simulator';
+import { Segmented } from './ui';
+
+const METRIC_ICONS = { growth: TrendingUp, spending: ShoppingBag, stock: LineChart, inflation: Flame, demand: Gauge };
+
+function Section({ title, children }) {
+  return (
+    <div className="border-b border-line/70 px-4 py-4 last:border-0">
+      <div className="label mb-2">{title}</div>
+      {children}
+    </div>
+  );
+}
+
+function ShockLab() {
+  const { injectShock } = useMarket();
+  const [type, setType] = useState('crash');
+  const [iso, setIso] = useState('PAK');
+  return (
+    <Section title="Scenario lab">
+      <p className="mb-2 text-xs text-muted">Inject a shock to see alerts, pulses and toasts fire.</p>
+      <div className="space-y-2">
+        <select className="input py-1.5 text-xs" value={type} onChange={(e) => setType(e.target.value)} aria-label="Shock type">
+          {Object.entries(SHOCK_TYPES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </select>
+        <select className="input py-1.5 text-xs" value={iso} onChange={(e) => setIso(e.target.value)} aria-label="Shock country">
+          {COUNTRIES.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => <option key={c.iso3} value={c.iso3}>{c.name}</option>)}
+        </select>
+        <button type="button" className="btn w-full text-xs" onClick={() => injectShock(type, iso)}>
+          <Zap size={13} className="text-warn" /> Simulate shock
+        </button>
+      </div>
+    </Section>
+  );
+}
+
+export default function FilterBar({ open, onClose }) {
+  const { metric, setMetric, region, setRegion, sector, setSector, rangeId, setRange, palette, setPalette } = useMarket();
+
+  const body = (
+    <div className="flex h-full flex-col overflow-y-auto scroll-thin">
+      <Section title="Map metric">
+        <div className="space-y-1">
+          {METRIC_LIST.map((m) => {
+            const I = METRIC_ICONS[m.id];
+            const on = metric === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMetric(m.id)}
+                className={`flex w-full items-start gap-2.5 rounded-lg border px-2.5 py-2 text-left transition-colors ${on ? 'border-accent/50 bg-accent/10' : 'border-transparent hover:bg-raised'}`}
+              >
+                <I size={15} className={`mt-0.5 shrink-0 ${on ? 'text-accent' : 'text-faint'}`} />
+                <span>
+                  <span className={`block text-sm font-medium ${on ? 'text-fg' : 'text-muted'}`}>{m.label}</span>
+                  {on && <span className="block text-[11px] leading-snug text-muted">{m.desc}</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+      <Section title="Time range">
+        <Segmented options={RANGES} value={rangeId} onChange={setRange} className="w-full [&>button]:flex-1" />
+      </Section>
+      <Section title="Region">
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={`chip ${region === 'all' ? 'chip-on' : ''}`} onClick={() => setRegion('all')}><Globe2 size={12} /> World</button>
+          {REGIONS.map((r) => (
+            <button key={r} type="button" className={`chip ${region === r ? 'chip-on' : ''}`} onClick={() => setRegion(r)}>{r}</button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Sector">
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={`chip ${sector === 'all' ? 'chip-on' : ''}`} onClick={() => setSector('all')}>All sectors</button>
+          {SECTORS.map((s) => (
+            <button key={s.id} type="button" className={`chip ${sector === s.id ? 'chip-on' : ''}`} onClick={() => setSector(s.id)}>{s.name}</button>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-muted">Applies to <b>Market growth</b> and <b>Sector demand</b> on the map.</p>
+      </Section>
+      <Section title="Map colours">
+        <Segmented
+          options={[{ id: 'standard', label: 'Green / Red' }, { id: 'cvd', label: 'Colour-blind safe' }]}
+          value={palette}
+          onChange={setPalette}
+          className="w-full [&>button]:flex-1"
+        />
+        <p className="mt-2 flex items-center gap-1 text-[11px] text-muted"><Eye size={11} /> Blue/red diverging scale for CVD readers.</p>
+      </Section>
+      <ShockLab />
+    </div>
+  );
+
+  return (
+    <>
+      <aside className="hidden w-64 shrink-0 border-r border-line bg-panel/60 lg:block">
+        <div className="sticky top-14 h-[calc(100vh-3.5rem)]">{body}</div>
+      </aside>
+      {open && (
+        <div className="fixed inset-0 z-[1400] lg:hidden">
+          <button type="button" className="absolute inset-0 bg-black/50" onClick={onClose} aria-label="Close filters" />
+          <div className="absolute inset-y-0 left-0 w-[86%] max-w-xs border-r border-line bg-panel shadow-2xl animate-fadeUp">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <span className="card-title">Filters</span>
+              <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={15} /></button>
+            </div>
+            <div className="h-[calc(100%-3.25rem)]">{body}</div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
