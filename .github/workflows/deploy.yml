@@ -52,6 +52,8 @@ jobs:
 
   build:
     needs: server
+    # Publish the site even if the alert server step fails (it then runs locally in each browser).
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
