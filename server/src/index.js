@@ -19,7 +19,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { MarketSimulator, WARMUP, HISTORY_DAYS, wallTick, tickStartMs, TICK_MS, EPOCH } from '../../src/engine/simulator.js';
 import { AlertEngine, SEVERITY, CUSTOM_METRIC_BY_ID, fmtChange } from '../../src/engine/alertEngine.js';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
-import { sendPush } from './webpush.js';
+import { sendPush, b64urlEncode } from './webpush.js';
 
 const KEEP_CHECKPOINTS = WARMUP + 60; // enough for any browser to rebuild a full year
 const ALERT_HISTORY = 31; // longest alert lookback is 30 ticks
@@ -108,11 +108,30 @@ export class Market extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL, payload TEXT NOT NULL, urgency TEXT NOT NULL, created INTEGER NOT NULL)`);
     this.sim = null;
     this.engine = new AlertEngine();
-    this.vapid = {
-      publicKey: env.VAPID_PUBLIC_KEY,
-      privateKey: env.VAPID_PRIVATE_KEY,
-      subject: env.VAPID_SUBJECT || 'https://example.com',
-    };
+    this.vapid = null;
+  }
+
+  /**
+   * VAPID key pair used to sign pushes. Taken from env if both halves are set,
+   * otherwise generated once and kept in this object's storage (no secret to manage).
+   */
+  async vapidKeys() {
+    if (this.vapid) return this.vapid;
+    const subject = this.env.VAPID_SUBJECT || 'https://example.com';
+    if (this.env.VAPID_PUBLIC_KEY && this.env.VAPID_PRIVATE_KEY) {
+      this.vapid = { publicKey: this.env.VAPID_PUBLIC_KEY, privateKey: this.env.VAPID_PRIVATE_KEY, subject };
+      return this.vapid;
+    }
+    let stored = await this.ctx.storage.get('vapid');
+    if (!stored) {
+      const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      const pub = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+      const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+      stored = { publicKey: b64urlEncode(pub), privateKey: jwk.d };
+      await this.ctx.storage.put('vapid', stored);
+    }
+    this.vapid = { ...stored, subject };
+    return this.vapid;
   }
 
   /* ---------- market state ---------- */
@@ -140,7 +159,8 @@ export class Market extends DurableObject {
 
   async ensureAlarm(soon = false) {
     const current = await this.ctx.storage.getAlarm();
-    if (current == null || soon) await this.ctx.storage.setAlarm(Date.now() + (soon ? 500 : 1000));
+    // Re-arm if missing or overdue (e.g. after a restart or a failed run).
+    if (current == null || soon || current < Date.now() - 10_000) await this.ctx.storage.setAlarm(Date.now() + (soon ? 500 : 1000));
   }
 
   async alarm() {
@@ -201,7 +221,7 @@ export class Market extends DurableObject {
       const sub = JSON.parse(row.data);
       try {
         // eslint-disable-next-line no-await-in-loop
-        const r = await sendPush(sub.subscription, JSON.parse(item.payload), this.vapid, { urgency: item.urgency, ttl: 3600 });
+        const r = await sendPush(sub.subscription, JSON.parse(item.payload), await this.vapidKeys(), { urgency: item.urgency, ttl: 3600 });
         if (r.gone) this.sql.exec('DELETE FROM subs WHERE endpoint = ?', item.endpoint);
         else if (!r.ok) console.warn('push failed', r.status, new URL(item.endpoint).host);
       } catch (e) {
@@ -227,7 +247,7 @@ export class Market extends DurableObject {
         tickMs: TICK_MS,
         historyDays: HISTORY_DAYS,
         checkpoint: JSON.parse(row.data),
-        vapidPublicKey: this.vapid.publicKey,
+        vapidPublicKey: (await this.vapidKeys()).publicKey,
       });
     }
 
@@ -285,7 +305,7 @@ export class Market extends DurableObject {
         tag: 'gmp-test',
         tab: 'alerts',
         vibrate: sub.prefs.vibrate,
-      }, this.vapid, { ttl: 300 });
+      }, await this.vapidKeys(), { ttl: 300 });
       if (r.gone) this.sql.exec('DELETE FROM subs WHERE endpoint = ?', body.endpoint);
       return json({ ok: r.ok, status: r.status }, r.ok ? 200 : 502);
     }

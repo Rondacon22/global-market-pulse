@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy
 
 on:
   push:
@@ -15,7 +15,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Deploys the alert server (Cloudflare Worker) when the CLOUDFLARE_API_TOKEN
+  # repository secret exists. Without it the site still deploys and simulates locally.
+  server:
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/setup-node@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Deploy alert server
+        id: deploy
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: server
+        run: |
+          npm ci
+          npx wrangler deploy 2>&1 | tee deploy.log
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$url" ]; then
+            echo "::error::Could not find the workers.dev URL. If this is a new Cloudflare account, open Workers & Pages in the Cloudflare dashboard once to choose a workers.dev subdomain, then re-run this workflow."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Alert server: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Note
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "No CLOUDFLARE_API_TOKEN secret set; skipping alert server deploy." >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: server
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +60,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run test:engine
       - run: npm run build
+        env:
+          VITE_ALERT_SERVER: ${{ needs.server.outputs.url }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
