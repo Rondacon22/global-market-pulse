@@ -38,6 +38,19 @@ jobs:
         working-directory: server
         run: |
           npm ci
+          # New Cloudflare accounts have no workers.dev subdomain until one is chosen; create one if missing.
+          api=https://api.cloudflare.com/client/v4
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          acct=$(curl -s -H "$auth" "$api/accounts" | jq -r '.result[0].id // empty')
+          if [ -n "$acct" ]; then
+            export CLOUDFLARE_ACCOUNT_ID=$acct
+            sub=$(curl -s -H "$auth" "$api/accounts/$acct/workers/subdomain" | jq -r '.result.subdomain // empty')
+            if [ -z "$sub" ]; then
+              name="gmp-${acct:0:8}"
+              echo "No workers.dev subdomain yet; registering $name"
+              curl -s -X PUT -H "$auth" -H "Content-Type: application/json" --data "{\"subdomain\":\"$name\"}" "$api/accounts/$acct/workers/subdomain" | jq -c '{success, errors}'
+            fi
+          fi
           npx wrangler deploy 2>&1 | tee deploy.log
           url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
           if [ -z "$url" ]; then
