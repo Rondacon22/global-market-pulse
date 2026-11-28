@@ -59,7 +59,7 @@ export function MarketProvider({ children }) {
   // 'local' = browser-only simulation · 'connecting' · 'synced' = shared market from the alert server
   // · 'scenario' = synced market changed locally via the Shock lab
   const [syncStatus, setSyncStatus] = useState(service.server ? 'connecting' : 'local');
-  const [pushState, setPushState] = useState('off'); // off | active | error | unavailable
+  const [pushState, setPushState] = useState('off'); // off | connecting | active | error | unavailable
   const syncRef = useRef(syncStatus);
   syncRef.current = syncStatus;
   const pushRef = useRef(pushState);
@@ -234,6 +234,7 @@ export function MarketProvider({ children }) {
   useEffect(() => {
     if (!service.server || syncStatus === 'connecting') return undefined;
     const id = setTimeout(async () => {
+      if (notifyPrefs.enabled && pushRef.current !== 'active') setPushState('connecting');
       const result = await syncPushSubscription({
         server: service.server,
         vapidPublicKey: service.vapidPublicKey,

@@ -121,7 +121,7 @@ export default function MapView() {
     cityLayerRef.current = L.layerGroup().addTo(map);
 
     CITIES.forEach((city) => {
-      const marker = L.marker([city.lat, city.lng], { riseOnHover: true, keyboard: true, title: city.name });
+      const marker = L.marker([city.lat, city.lng], { riseOnHover: true, keyboard: true, title: city.name, icon: L.divIcon({ className: '', iconSize: [14, 14] }) });
       marker.bindTooltip(() => {
         const cur = live.current;
         const st = cur.sim.cities[city.id];

@@ -200,7 +200,10 @@ export async function syncPushSubscription({ server, vapidPublicKey, enabled, pr
       sub = null;
     }
     if (!sub) {
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(vapidPublicKey) });
+      sub = await Promise.race([
+        reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(vapidPublicKey) }),
+        new Promise((_, reject) => { setTimeout(() => reject(new Error('timeout')), 20_000); }),
+      ]);
     }
     const settings = {
       prefs: { minSeverity: prefs.minSeverity, watchedOnly: prefs.watchedOnly, custom: prefs.custom, vibrate: prefs.vibrate },
@@ -218,9 +221,11 @@ export async function syncPushSubscription({ server, vapidPublicKey, enabled, pr
     return 'active';
   } catch (e) {
     console.warn('[push] subscription failed', e);
-    lastPushError = e?.name === 'NotAllowedError' || /permission/i.test(e?.message || '')
-      ? 'The browser blocked push for this site. Allow notifications in site settings, then reload.'
-      : `Push setup failed: ${e?.message || e}`;
+    lastPushError = e?.message === 'timeout'
+      ? "Couldn't reach your browser's push service. Check your internet connection, then reopen the app."
+      : e?.name === 'NotAllowedError' || /permission/i.test(e?.message || '')
+        ? 'The browser blocked push for this site. Allow notifications in site settings, then reload.'
+        : `Push setup failed: ${e?.message || e}`;
     return 'error';
   }
 }

@@ -144,7 +144,8 @@ export default function PhoneAlerts() {
             <span className="text-muted">
               {closedOk && <><b className="text-fg">Works even when the app is closed.</b> The alert server watches the markets around the clock and pushes alerts to this device.</>}
               {pushState === 'error' && <><b className="text-fg">Closed-app alerts aren't connected right now.</b> You'll still get alerts while the app is open. Reopen the app to retry.{lastPushError && <span className="mt-1 block text-faint">Reason: {lastPushError}</span>}</>}
-              {(pushState === 'unavailable' || pushState === 'off') && <>Alerts arrive while the app is open or in the background. {service.server ? 'This browser doesn’t support push messages, so alerts stop when the app is closed.' : 'Closed-app alerts need the alert server.'}</>}
+              {(pushState === 'connecting' || pushState === 'off') && <><b className="text-fg">Connecting closed-app alerts…</b> This usually takes a few seconds.</>}
+              {pushState === 'unavailable' && <>Alerts arrive while the app is open or in the background. {lastPushError || 'Closed-app alerts aren’t available in this browser.'}</>}
             </span>
           </div>
         )}
