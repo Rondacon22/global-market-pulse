@@ -6,12 +6,5 @@ export default defineConfig({
   base: './',
   build: {
     chunkSizeWarningLimit: 1600,
-    rollupOptions: {
-      output: {
-        entryFileNames: 'assets/app.js',
-        chunkFileNames: 'assets/[name].js',
-        assetFileNames: 'assets/[name][extname]',
-      },
-    },
   },
 });

@@ -151,7 +151,8 @@ function b64urlToBytes(b64) {
 }
 
 function sameKey(buf, b64) {
-  if (!buf) return false;
+  // Safari may not expose the key a subscription was made with; trust it rather than churn.
+  if (!buf) return true;
   const a = new Uint8Array(buf);
   const b = b64urlToBytes(b64);
   return a.length === b.length && a.every((v, i) => v === b[i]);
@@ -161,14 +162,26 @@ async function postJson(url, body) {
   return fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 }
 
+/** Remember how to re-register, so the service worker can renew an expired subscription on its own. */
+async function rememberPushConfig(config) {
+  try {
+    const cache = await caches.open('gmp-config');
+    await cache.put('push-config', new Response(JSON.stringify(config), { headers: { 'content-type': 'application/json' } }));
+  } catch { /* ignore */ }
+}
+
 /**
  * Make the server's copy of this device match the user's settings.
- * Returns 'active' | 'off' | 'error' | 'unavailable'.
+ * Returns 'active' | 'off' | 'error' | 'unavailable'. The reason for a failure is in `lastPushError`.
  */
+export let lastPushError = '';
 export async function syncPushSubscription({ server, vapidPublicKey, enabled, prefs, watchlist, rules }) {
-  if (!server || !pushSupported() || !vapidPublicKey) return 'unavailable';
+  lastPushError = '';
+  if (!server) { lastPushError = 'No alert server is configured.'; return 'unavailable'; }
+  if (!pushSupported()) { lastPushError = 'This browser does not support push messages.'; return 'unavailable'; }
+  if (!vapidPublicKey) { lastPushError = 'Could not reach the alert server.'; return 'error'; }
   const reg = await registration();
-  if (!reg?.pushManager) return 'unavailable';
+  if (!reg?.pushManager) { lastPushError = 'The background service worker is not ready yet. Reload the page.'; return 'error'; }
   let sub = null;
   try { sub = await reg.pushManager.getSubscription(); } catch { /* ignore */ }
 
@@ -177,6 +190,7 @@ export async function syncPushSubscription({ server, vapidPublicKey, enabled, pr
       try { await postJson(`${server}/api/unsubscribe`, { endpoint: sub.endpoint }); } catch { /* ignore */ }
       try { await sub.unsubscribe(); } catch { /* ignore */ }
     }
+    await rememberPushConfig(null);
     return 'off';
   }
 
@@ -188,15 +202,25 @@ export async function syncPushSubscription({ server, vapidPublicKey, enabled, pr
     if (!sub) {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(vapidPublicKey) });
     }
-    const res = await postJson(`${server}/api/subscribe`, {
-      subscription: sub.toJSON(),
+    const settings = {
       prefs: { minSeverity: prefs.minSeverity, watchedOnly: prefs.watchedOnly, custom: prefs.custom, vibrate: prefs.vibrate },
       watchlist: watchlist.countries,
       rules: rules.filter((r) => r.enabled).map(({ id, name, iso3, metric, op, threshold, severity }) => ({ id, name, iso3, metric, op, threshold, severity })),
-    });
-    return res.ok ? 'active' : 'error';
+    };
+    const res = await postJson(`${server}/api/subscribe`, { subscription: sub.toJSON(), ...settings });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).error || ''; } catch { /* ignore */ }
+      lastPushError = `The alert server refused the subscription (${res.status}${detail ? `: ${detail}` : ''}).`;
+      return 'error';
+    }
+    await rememberPushConfig({ server, vapidPublicKey, ...settings });
+    return 'active';
   } catch (e) {
     console.warn('[push] subscription failed', e);
+    lastPushError = e?.name === 'NotAllowedError' || /permission/i.test(e?.message || '')
+      ? 'The browser blocked push for this site. Allow notifications in site settings, then reload.'
+      : `Push setup failed: ${e?.message || e}`;
     return 'error';
   }
 }

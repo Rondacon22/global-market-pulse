@@ -1,5 +1,5 @@
 /* Global Market Pulse service worker: makes the app installable and handles notifications. */
-const CACHE = 'gmp-shell-v2';
+const CACHE = 'gmp-shell-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])).catch(() => {}));
@@ -9,7 +9,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== CACHE && k !== 'gmp-config').map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -45,20 +45,46 @@ self.addEventListener('notificationclick', (event) => {
   })());
 });
 
+// Safari may revoke push permission if a push shows nothing, so never skip the banner there.
+const isSafari = /Safari/.test(self.navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(self.navigator.userAgent);
+
 // Push from the alert server (works while the app is closed).
-// Payload: { title, body, tag, iso3, tab, severity, vibrate }
+// Payload: { title, body, tag, iso3, tab, severity, vibrate, time }
 self.addEventListener('push', (event) => {
   let p = {};
   try { p = event.data ? event.data.json() : {}; } catch { p = { body: event.data && event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(p.title || 'Global Market Pulse', {
-    body: p.body || 'New market alert',
-    icon: 'icons/icon-192.png',
-    badge: 'icons/badge-96.png',
-    tag: p.tag || undefined,
-    renotify: Boolean(p.tag),
-    requireInteraction: p.severity === 'critical',
-    vibrate: p.vibrate ? [180, 80, 180] : undefined,
-    timestamp: p.time || Date.now(),
-    data: { iso3: p.iso3, tab: p.tab },
-  }));
+  event.waitUntil((async () => {
+    // The open app already shows this alert as an in-app card; avoid a duplicate system banner.
+    if (!isSafari && p.tag !== 'gmp-test') {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (all.some((c) => c.focused && c.visibilityState === 'visible')) return;
+    }
+    await self.registration.showNotification(p.title || 'Global Market Pulse', {
+      body: p.body || 'New market alert',
+      icon: 'icons/icon-192.png',
+      badge: 'icons/badge-96.png',
+      tag: p.tag || undefined,
+      renotify: Boolean(p.tag),
+      requireInteraction: p.severity === 'critical',
+      vibrate: p.vibrate ? [180, 80, 180] : undefined,
+      timestamp: p.time || Date.now(),
+      data: { iso3: p.iso3, tab: p.tab },
+    });
+  })());
+});
+
+// The browser renewed this device's push address: re-register it with the alert server.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open('gmp-config');
+    const res = await cache.match('push-config');
+    const config = res ? await res.json() : null;
+    if (!config || !config.server) return;
+    const b64 = config.vapidPublicKey.replace(/-/g, '+').replace(/_/g, '/');
+    const key = Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
+    const sub = event.newSubscription || await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    const post = (path, body) => fetch(config.server + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (event.oldSubscription) await post('/api/unsubscribe', { endpoint: event.oldSubscription.endpoint }).catch(() => {});
+    await post('/api/subscribe', { subscription: sub.toJSON(), prefs: config.prefs, watchlist: config.watchlist, rules: config.rules });
+  })());
 });
