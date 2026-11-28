@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye } from 'lucide-react';
+import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight } from 'lucide-react';
+import { notifyStatus } from './PhoneAlerts';
 import { useMarket } from '../store/MarketContext';
 import { METRIC_LIST, RANGES } from '../engine/metrics';
 import { REGIONS, COUNTRIES } from '../data/countries';
@@ -36,6 +37,28 @@ function ShockLab() {
           <Zap size={13} className="text-warn" /> Simulate shock
         </button>
       </div>
+    </Section>
+  );
+}
+
+function PhoneAlertsShortcut({ onClose }) {
+  const { notifyPrefs, setTab } = useMarket();
+  const st = notifyStatus(notifyPrefs);
+  const tone = { up: 'text-up', down: 'text-down', muted: 'text-muted' }[st.tone];
+  return (
+    <Section title="Phone alerts">
+      <button
+        type="button"
+        className="flex w-full items-center gap-2.5 rounded-lg border border-line bg-raised px-3 py-2 text-left hover:border-accent/50"
+        onClick={() => { setTab('alerts'); onClose?.(); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+      >
+        <Smartphone size={16} className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-fg">Notify my phone</span>
+          <span className={`block truncate text-[11px] ${tone}`}>{st.label}</span>
+        </span>
+        <ChevronRight size={14} className="text-faint" />
+      </button>
     </Section>
   );
 }
@@ -96,6 +119,7 @@ export default function FilterBar({ open, onClose }) {
         />
         <p className="mt-2 flex items-center gap-1 text-[11px] text-muted"><Eye size={11} /> Blue/red diverging scale for CVD readers.</p>
       </Section>
+      <PhoneAlertsShortcut onClose={onClose} />
       <ShockLab />
     </div>
   );

@@ -5,6 +5,7 @@ import { RANGES } from '../engine/metrics';
 import { DATA_CONFIG } from '../services/config';
 import { load, save } from '../utils/storage';
 import { chartTheme } from '../utils/colors';
+import { DEFAULT_NOTIFY_PREFS, filterForNotify, notifyAlerts } from '../services/notifications';
 
 const MarketContext = createContext(null);
 
@@ -43,6 +44,8 @@ export function MarketProvider({ children }) {
   const [selection, setSelection] = useState(null);
   const [watchlist, setWatchlist] = useState(() => load('watchlist', { countries: ['USA', 'PAK', 'IND'], sectors: ['technology'] }));
   const [rules, setRules] = useState(() => load('rules', DEFAULT_RULES));
+  const [notifyPrefs, setNotifyPrefs] = useState(() => ({ ...DEFAULT_NOTIFY_PREFS, ...load('notifyPrefs', {}) }));
+  const notifyRef = useRef({ prefs: notifyPrefs, watchlist: null });
   const [alerts, setAlerts] = useState([]); // history log, newest first
   const [toasts, setToasts] = useState([]);
   const [unread, setUnread] = useState(0);
@@ -66,6 +69,8 @@ export function MarketProvider({ children }) {
   useEffect(() => save('palette', palette), [palette]);
   useEffect(() => save('watchlist', watchlist), [watchlist]);
   useEffect(() => save('rules', rules), [rules]);
+  useEffect(() => save('notifyPrefs', notifyPrefs), [notifyPrefs]);
+  notifyRef.current = { prefs: notifyPrefs, watchlist };
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     document.documentElement.classList.toggle('light', theme === 'light');
@@ -86,7 +91,11 @@ export function MarketProvider({ children }) {
     if (!raised.length) return;
     setAlerts((prev) => [...raised.slice().reverse(), ...prev].slice(0, 400));
     setUnread((u) => u + raised.length);
-    if (toast) pushToasts(raised);
+    if (toast) {
+      pushToasts(raised);
+      const { prefs, watchlist: wl } = notifyRef.current;
+      if (prefs.enabled) notifyAlerts(filterForNotify(raised, prefs, wl), prefs);
+    }
   }, [pushToasts]);
 
   // Seed the alert feed from the last two weeks of history (no toasts).
@@ -103,6 +112,35 @@ export function MarketProvider({ children }) {
     service.init().then(() => setVersion((v) => v + 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Deep links from notification taps: #country-PAK or #alerts, plus messages from the service worker.
+  useEffect(() => {
+    const open = ({ iso3, tab: t }) => {
+      if (iso3 && sim.countries[iso3]) {
+        setTab('overview');
+        setSelection({ type: 'country', id: iso3 });
+        setFlyTo({ type: 'country', id: iso3, nonce: Date.now() });
+      } else if (t) setTab(t);
+    };
+    const fromHash = () => {
+      const h = window.location.hash.slice(1);
+      if (!h) return;
+      if (h.startsWith('country-')) open({ iso3: h.slice(8).toUpperCase() });
+      else if (h === 'alerts') open({ tab: 'alerts' });
+      try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* ignore */ }
+    };
+    fromHash();
+    const onMsg = (e) => { if (e.data?.type === 'open') open(e.data); };
+    const onLocal = (e) => open({ iso3: e.detail });
+    window.addEventListener('hashchange', fromHash);
+    window.addEventListener('gmp:open-country', onLocal);
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => {
+      window.removeEventListener('hashchange', fromHash);
+      window.removeEventListener('gmp:open-country', onLocal);
+      navigator.serviceWorker?.removeEventListener('message', onMsg);
+    };
+  }, [sim]);
 
   const doRefresh = useCallback(async () => {
     await service.refresh();
@@ -197,6 +235,7 @@ export function MarketProvider({ children }) {
     refreshMs, setRefreshMs, nextRefreshAt, livePaused, setLivePaused, refreshNow: doRefresh, lastUpdated,
     injectShock,
     tab, setTab,
+    notifyPrefs, setNotifyPrefs,
   };
 
   return <MarketContext.Provider value={value}>{children}</MarketContext.Provider>;

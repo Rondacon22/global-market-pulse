@@ -6,6 +6,7 @@ import { SECTORS } from '../data/sectors';
 import { ALERT_RULES, CUSTOM_METRICS, CUSTOM_METRIC_BY_ID, SEVERITY, fmtChange } from '../engine/alertEngine';
 import { Card, Empty, SeverityBadge } from './ui';
 import AlertPanel from './AlertPanel';
+import PhoneAlerts from './PhoneAlerts';
 
 function CustomAlertForm() {
   const { addRule, sim, N } = useMarket();
@@ -205,6 +206,7 @@ export default function AlertsCenter() {
         <Thresholds />
       </div>
       <div className="space-y-4">
+        <PhoneAlerts />
         <RulesList />
         <AlertPanel className="h-[640px]" />
       </div>
