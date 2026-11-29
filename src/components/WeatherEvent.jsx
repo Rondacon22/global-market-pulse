@@ -12,7 +12,7 @@ const STATUS_TONE = { forecast: 'bg-warn/15 text-warn ring-warn/30', active: 'bg
 
 export function ImpactBadge({ score, color }) {
   return (
-    <span className="badge ring-1" style={{ background: `${color}22`, color, boxShadow: `inset 0 0 0 1px ${color}55` }}>
+    <span className="badge ring-1" style={{ background: `${color}22`, color: `color-mix(in srgb, ${color} 45%, rgb(var(--fg)))`, boxShadow: `inset 0 0 0 1px ${color}55` }}>
       {score} impact
     </span>
   );

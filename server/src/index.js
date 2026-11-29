@@ -21,6 +21,7 @@ import { AlertEngine, SEVERITY, CUSTOM_METRIC_BY_ID, fmtChange } from '../../src
 import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
 import { NODE_BY_ID, MODE_BY_ID } from '../../src/data/logistics.js';
 import { sendPush, b64urlEncode } from './webpush.js';
+import { handleInbox, initInboxTables } from './inbox.js';
 import { handleChat } from './chat.js';
 
 // Free assistant: one request per question. Keeps one visitor from using up the shared free daily allowance.
@@ -122,6 +123,7 @@ export class Market extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS quota (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL, payload TEXT NOT NULL, urgency TEXT NOT NULL, created INTEGER NOT NULL)`);
+    initInboxTables(this.sql);
     this.sim = null;
     this.engine = new AlertEngine();
     this.vapid = null;
@@ -300,6 +302,9 @@ export class Market extends DurableObject {
     }
 
     if (req.method === 'POST' && pathname === '/api/ping') return json({ ok: true });
+
+    const inbox = await handleInbox(this.sql, req, pathname);
+    if (inbox) return inbox;
 
     // Internal (Worker → Durable Object only): rate limits for the AI assistant.
     if (req.method === 'POST' && pathname === '/internal/chat-quota') {

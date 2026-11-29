@@ -1,13 +1,15 @@
 # Global Market Pulse
 
-A single-page dashboard that tracks global market trends as they happen. It's built for business analysts and students. It has a live heatmap of the world, a demographics module, smart alerts, sector tracking and a tool for comparing countries side by side.
+**Website + dashboard.** The site (`/`, `/features`, `/use-cases`, `/insights`, `/about`, `/contact`) explains the product and leads into the live dashboard at `/app` (each tab has its own URL: `/app/weather`, `/app/routes`, …). Contact messages and newsletter sign-ups are stored on the alert server and read at the private `/inbox` page (the first visitor sets its password, so open it right after deploying).
+
+A dashboard that tracks global market trends as they happen. It's built for business analysts and students. It has a live heatmap of the world, a demographics module, smart alerts, sector tracking and a tool for comparing countries side by side.
 
 **Stack:** React 18 · Vite · Tailwind CSS · Leaflet (self-contained world-atlas country polygons, no tile server or API key) · Recharts · html-to-image
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm run build    # production bundle in dist/
+npm run build    # production bundle in dist/ (+ one prerendered index.html per page, 404.html, sitemap.xml)
 ```
 
 ### Deploying
@@ -62,6 +64,8 @@ src/
 │   ├── config.js        data-source + API-key configuration (env vars)
 │   ├── dataService.js   the single data entry point used by the UI
 │   └── adapters/        worldBank.js · imf.js · markets.js (Alpha Vantage, Finnhub) · news.js
+├── site/            website: router, layout (header, mobile menu, search, footer), pages, meta/SEO
+├── Root.jsx         picks a site page or lazy-loads the dashboard (App.jsx) for /app/*
 ├── store/MarketContext.jsx   app state, refresh loop, replay, alerts, persistence
 ├── components/      MapView · DetailPanel · AlertPanel · AlertsCenter · DemographicsPanel ·
 │                    SectorDashboard · ComparisonTool · FilterBar · Header · KpiCards · …

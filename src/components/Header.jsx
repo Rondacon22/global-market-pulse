@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2, Sparkles } from 'lucide-react';
 import GlobalSearch from './GlobalSearch';
+import { Link } from '../site/router';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
 import { SECTOR_BY_ID } from '../data/sectors';
@@ -27,11 +28,12 @@ function LiveIndicator() {
   return (
     <div className="flex items-center gap-1.5">
       <div
-        className="flex h-8 items-center gap-2 rounded-lg border border-line bg-raised px-2.5"
+        className="flex h-8 items-center gap-2 rounded-lg border border-line bg-raised px-2.5 max-sm:w-8 max-sm:justify-center max-sm:px-0"
         title={`${tip} Last update ${new Date(lastUpdated).toLocaleTimeString()}.`}
       >
         <span className={`live-dot ${livePaused || syncStatus === 'connecting' ? 'paused' : ''}`} style={scenario ? { background: 'rgb(var(--warn))' } : undefined} />
-        <span className={`text-xs font-bold tracking-widest ${tone}`}>{label}</span>
+        <span className={`hidden text-xs font-bold tracking-widest sm:inline ${tone}`}>{label}</span>
+        <span className="sr-only sm:hidden">{label}</span>
         {!livePaused && syncStatus !== 'connecting' && <span className="num hidden text-xs text-muted md:inline">{secs}s</span>}
       </div>
       {scenario && (
@@ -123,11 +125,11 @@ export default function Header({ onToggleFilters }) {
 
   return (
     <header className="sticky top-[env(safe-area-inset-top,0px)] z-[1100] border-b border-line bg-page/85 backdrop-blur-md">
-      <div className="flex h-14 items-center gap-3 px-3 sm:px-4">
+      <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <button type="button" className="icon-btn lg:hidden" onClick={onToggleFilters} aria-label="Open filters">
           <SlidersHorizontal size={15} />
         </button>
-        <a href="#top" className="flex shrink-0 items-center gap-2" onClick={() => setTab('overview')}>
+        <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg" aria-label="Global Market Pulse, home page">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent/30 to-accent/5 ring-1 ring-accent/40">
             <Activity size={17} className="text-accent" />
           </span>
@@ -135,7 +137,7 @@ export default function Header({ onToggleFilters }) {
             <span className="block text-sm font-bold tracking-tight text-fg">Global Market Pulse</span>
             <span className="block text-[10px] font-medium uppercase tracking-[0.18em] text-faint">Market intelligence</span>
           </span>
-        </a>
+        </Link>
         <div className="flex min-w-0 flex-1 justify-center px-1">
           <GlobalSearch />
         </div>

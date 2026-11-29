@@ -1,5 +1,5 @@
 /* Global Market Pulse service worker: makes the app installable and handles notifications. */
-const CACHE = 'gmp-shell-v3';
+const CACHE = 'gmp-shell-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])).catch(() => {}));
@@ -36,12 +36,19 @@ self.addEventListener('notificationclick', (event) => {
   const hash = data.iso3 ? `#country-${data.iso3}` : data.tab ? `#${data.tab}` : '';
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const client = all.find((c) => c.url.startsWith(self.registration.scope));
-    if (client) {
-      client.postMessage({ type: 'open', iso3: data.iso3, tab: data.tab });
-      return client.focus();
+    const app = `${self.registration.scope}app`;
+    // An open dashboard handles the tap itself; an open website page is sent to the dashboard.
+    const dash = all.find((c) => c.url.startsWith(app));
+    if (dash) {
+      dash.postMessage({ type: 'open', iso3: data.iso3, tab: data.tab });
+      return dash.focus();
     }
-    return self.clients.openWindow(`${self.registration.scope}${hash}`);
+    const page = all.find((c) => c.url.startsWith(self.registration.scope));
+    if (page && 'navigate' in page) {
+      await page.focus();
+      return page.navigate(`${app}${hash}`).catch(() => self.clients.openWindow(`${app}${hash}`));
+    }
+    return self.clients.openWindow(`${app}${hash}`);
   })());
 });
 

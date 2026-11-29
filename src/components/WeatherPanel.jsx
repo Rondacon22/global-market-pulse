@@ -112,7 +112,7 @@ function CommodityBoard() {
       exportRows={() => rows.map(({ id, name, unit, price, d7, d30, pressure }) => ({ id, name, unit, price, change_7d_pct: d7, change_30d_pct: d30, weather_pressure_pct: pressure }))}
       bodyClass="p-0"
     >
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
         <table className="w-full min-w-[520px] text-sm">
           <thead className="text-left text-[10px] uppercase tracking-wider text-faint">
             <tr>
@@ -209,7 +209,7 @@ function WeatherVsMarket() {
       {events.length === 0 ? (
         <p className="mt-2 text-xs text-muted">No weather events affected this market in the selected window. Try a longer range or another commodity.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
           <table className="w-full min-w-[480px] text-xs">
             <thead className="text-left text-[10px] uppercase tracking-wider text-faint">
               <tr><th className="py-1.5 pr-2">Event</th><th className="px-2">Dates</th><th className="px-2">Impact</th><th className="px-2 text-right">Expected</th>{isCommodity && <th className="pl-2 text-right">Actual move</th>}</tr>
@@ -263,7 +263,7 @@ function ForecastTable() {
       )}
       bodyClass="p-0"
     >
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
         <table className="w-full min-w-[460px] text-sm">
           <thead className="text-left text-[10px] uppercase tracking-wider text-faint">
             <tr><th className="px-4 py-2">Day</th><th className="px-2">Conditions</th><th className="px-2 text-right">High / low</th><th className="px-2 text-right">Rain / snow</th><th className="px-4 text-right">Wind</th></tr>

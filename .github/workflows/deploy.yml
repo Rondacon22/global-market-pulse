@@ -78,6 +78,8 @@ jobs:
       - run: npm run test:engine
       - run: npm run build
         env:
+          # Pages live at /global-market-pulse/, so asset and page URLs need that prefix.
+          VITE_BASE: /${{ github.event.repository.name }}/
           # Fall back to the known server address if this run's server step was skipped or failed.
           VITE_ALERT_SERVER: ${{ needs.server.outputs.url || 'https://gmp-alerts.rameen-malik22.workers.dev' }}
       - uses: actions/configure-pages@v5

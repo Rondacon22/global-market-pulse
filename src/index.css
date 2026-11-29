@@ -3,6 +3,16 @@
 @tailwind utilities;
 
 /* Theme tokens (RGB triplets so Tailwind alpha modifiers work). */
+:root {
+  /* Brand palette (refined from the original navy + sky). Site pages use these. */
+  --ink: 11 18 32;        /* #0B1220 near-black */
+  --navy: 11 31 58;       /* #0B1F3A primary */
+  --sky: 56 189 248;      /* #38BDF8 accent fill (on navy) */
+  --link: 3 105 161;      /* #0369A1 accent text on white (AA 5.9:1) */
+  --mist: 246 248 251;    /* #F6F8FB off-white */
+  --stone: 226 232 240;   /* #E2E8F0 borders */
+  --slate: 71 85 105;     /* #475569 secondary text (AA 7:1) */
+}
 :root,
 :root.dark {
   color-scheme: dark;
@@ -12,7 +22,7 @@
   --line: 33 48 76;       /* #21304c */
   --fg: 230 236 245;
   --muted: 138 154 181;
-  --faint: 92 108 136;
+  --faint: 122 138 166;   /* AA on panel */
   --accent: 56 189 248;
   --up: 34 197 94;
   --down: 240 82 82;
@@ -26,14 +36,15 @@
   --line: 223 228 237;
   --fg: 20 27 42;
   --muted: 86 98 118;
-  --faint: 140 150 168;
-  --accent: 2 132 199;
-  --up: 15 154 71;
-  --down: 220 60 61;
-  --warn: 196 120 6;
+  --faint: 100 112 132;
+  --accent: 3 105 161;   /* = brand link colour, AA */
+  --up: 20 110 52;
+  --down: 176 30 30;
+  --warn: 150 72 6;
 }
 
 html, body, #root { height: 100%; }
+:root:not(.site) h1, :root:not(.site) h2.card-title { font-family: Inter, system-ui, sans-serif; }
 body {
   @apply bg-page text-fg font-sans antialiased;
   font-feature-settings: 'cv11', 'ss01';
@@ -171,4 +182,55 @@ input[type='range'].slider::-moz-range-thumb { width: 12px; height: 12px; border
 .chat-md ol { list-style: decimal; }
 .chat-md li { margin: .1rem 0; }
 .chat-md b { font-weight: 600; }
-.chat-md code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: .85em; padding: .05rem .3rem; border-radius: .3rem; background: rgb(var(--raised)); border: 1px solid rgb(var(--line)); }
+.chat-md code { font-family: Inter, system-ui, sans-serif; font-size: .85em; padding: .05rem .3rem; border-radius: .3rem; background: rgb(var(--raised)); border: 1px solid rgb(var(--line)); }
+
+/* ============================================================
+   Website design system (marketing pages). Light, professional.
+   Spacing follows an 8px scale (Tailwind steps 2/4/6/8/10/12/16/20/24/32).
+   Type: Source Serif 4 for display headings, Inter for everything else.
+   ============================================================ */
+html.site { color-scheme: light; scroll-padding-top: 88px; }
+html.site body { background: #fff; color: rgb(var(--ink)); }
+@media (prefers-reduced-motion: no-preference) { html.site { scroll-behavior: smooth; } }
+
+.site-root :focus-visible { outline: 2px solid rgb(var(--link)); outline-offset: 2px; border-radius: 6px; }
+.site-root .on-dark :focus-visible { outline-color: rgb(var(--sky)); }
+
+@layer components {
+  .s-container { @apply mx-auto w-full max-w-site px-4 sm:px-6 lg:px-8; }
+  .s-section { @apply py-16 sm:py-24; }
+  .s-eyebrow { @apply text-[13px] font-semibold uppercase tracking-[0.14em] text-link; }
+  .on-dark .s-eyebrow { @apply text-sky; }
+  .s-h1 { @apply font-display text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] sm:text-[56px] lg:text-[72px]; }
+  .s-h2 { @apply font-display text-[32px] font-semibold leading-[1.1] tracking-[-0.015em] sm:text-[40px] lg:text-[48px]; }
+  .s-h3 { @apply font-display text-2xl font-semibold leading-tight tracking-[-0.01em]; }
+  .s-lead { @apply text-lg leading-relaxed text-slate sm:text-xl; }
+  .on-dark .s-lead { @apply text-[#CBD5E1]; }
+  .s-body { @apply text-base leading-relaxed text-slate; }
+  .s-btn { @apply inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-6 text-[15px] font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60; }
+  .s-btn-sm { @apply h-10 px-4 text-sm; }
+  .s-btn-primary { @apply bg-navy text-white hover:bg-[#163a66]; }
+  .s-btn-accent { @apply bg-sky text-navy hover:bg-[#7DD3FC]; }
+  .s-btn-ghost { @apply border border-[#CBD5E1] bg-white text-ink hover:border-navy; }
+  .s-btn-ghost-dark { @apply border border-white/30 text-white hover:border-white hover:bg-white/5; }
+  .s-link { @apply font-semibold text-link underline decoration-link/30 underline-offset-4 hover:decoration-link; }
+  .s-card { @apply rounded-2xl border border-stone bg-white p-6 sm:p-8; }
+  .s-input { @apply h-12 w-full rounded-lg border border-[#64748B] bg-white px-4 text-base text-ink placeholder:text-[#64748B] focus:border-link focus:outline-none focus:ring-2 focus:ring-link/30; }
+  .s-input[aria-invalid='true'] { @apply border-[#B91C1C] ring-2 ring-[#B91C1C]/20; }
+  .s-label { @apply mb-2 block text-sm font-semibold text-ink; }
+  .s-tag { @apply inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1 text-[13px] font-medium text-slate ring-1 ring-stone; }
+}
+
+/* Scroll reveal: only hidden once JS has confirmed motion is welcome. */
+html.motion .reveal { opacity: 0; transform: translateY(16px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); }
+html.motion .reveal.in { opacity: 1; transform: none; }
+
+/* Hero world pulses */
+@keyframes sitePulse { 0% { r: 2; opacity: .9 } 100% { r: 14; opacity: 0 } }
+@keyframes siteDash { to { stroke-dashoffset: -40; } }
+.hero-pulse { animation: sitePulse 2.8s cubic-bezier(0,0,.2,1) infinite; }
+.hero-lane { stroke-dasharray: 4 6; animation: siteDash 2.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-pulse, .hero-lane { animation: none !important; }
+  .hero-pulse { opacity: 0; }
+}

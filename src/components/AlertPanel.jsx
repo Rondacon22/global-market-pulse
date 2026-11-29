@@ -16,7 +16,7 @@ export function alertFlag(a) {
 /** Category badge: Weather impact and Route disruption have their own icons. */
 export function CategoryBadge({ a }) {
   if (a.category === 'weather') return <span className="badge bg-sky-500/10 text-sky-500 ring-1 ring-sky-500/30"><CloudLightning size={10} /> Weather impact</span>;
-  if (a.category === 'route') return <span className="badge bg-violet-500/10 text-violet-500 ring-1 ring-violet-500/30"><RouteIcon size={10} /> Route disruption</span>;
+  if (a.category === 'route') return <span className="badge bg-violet-500/10 ring-1 ring-violet-500/30" style={{ color: 'color-mix(in srgb, #8b5cf6 55%, rgb(var(--fg)))' }}><RouteIcon size={10} /> Route disruption</span>;
   if (a.custom) return <span className="badge bg-accent/15 text-accent ring-1 ring-accent/30"><UserCog size={10} /> Custom</span>;
   return null;
 }

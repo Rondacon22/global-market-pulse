@@ -1,9 +1,9 @@
 {
   "name": "Global Market Pulse",
   "short_name": "Market Pulse",
-  "description": "Real-time global market trends, demographics and smart alerts.",
+  "description": "Live market, weather and logistics intelligence with smart alerts.",
   "id": "./",
-  "start_url": "./",
+  "start_url": "./app",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

@@ -146,7 +146,7 @@ export default function ComparisonTool() {
         <Card title="Key metrics" subtitle="As of the selected time position" icon={GitCompare} bodyClass="p-0" exportName="compare-table"
           exportRows={() => table.map((r) => ({ country: r.meta.name, growth: r.growth, inflation: r.inflation, spending: r.spending, stock_return: r.stockRet, fx_7d: r.fx7, confidence: r.conf, population_m: r.meta.populationM, gdp_pc: r.meta.gdpPerCapita, median_age: r.meta.medianAge, youth_share: r.youth, internet: r.internet }))}
         >
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
             <table className="w-full min-w-[420px] text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted">

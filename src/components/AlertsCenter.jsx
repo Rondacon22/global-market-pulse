@@ -149,7 +149,7 @@ function HistoryLog() {
           {Object.values(SEVERITY).map((s) => <option key={s.id} value={s.id}>{s.emoji} {s.label}</option>)}
         </select>
       </div>
-      <div className="max-h-[420px] overflow-auto scroll-thin">
+      <div className="max-h-[420px] overflow-auto scroll-thin" tabIndex={0} role="region" aria-label="Alert history">
         <table className="w-full min-w-[640px] text-left text-xs">
           <thead className="sticky top-0 bg-panel text-[10px] uppercase tracking-wider text-faint">
             <tr>
@@ -183,7 +183,7 @@ function HistoryLog() {
 function Thresholds() {
   return (
     <Card title="Built-in risk thresholds" subtitle="Evaluated for every country on each refresh" icon={ShieldAlert} bodyClass="p-0">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
         <table className="w-full min-w-[420px] text-left text-xs">
           <thead className="text-[10px] uppercase tracking-wider text-faint">
             <tr><th className="px-4 py-2">Signal</th><th className="px-2 py-2">Window</th><th className="px-2 py-2">🟢 Watch</th><th className="px-2 py-2">🟠 Warning</th><th className="px-4 py-2">🔴 Critical</th></tr>

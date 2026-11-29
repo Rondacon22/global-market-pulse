@@ -86,13 +86,13 @@ function RouteMap({ plan, zones, selected, onSelect }) {
     const focus = all.find((r) => (selected ? r.key === selected : r.role === 'recommended')) || all[0];
     if (focus) {
       focus.checkpoints.forEach((n) => {
-        L.marker([n.lat, n.lng], { icon: L.divIcon({ className: '', iconSize: [12, 12], iconAnchor: [6, 6], html: `<div class="route-node" style="--rc:${ROUTE_STYLE[focus.role].color}"></div>` }) })
+        L.marker([n.lat, n.lng], { title: n.name, alt: n.name, keyboard: false, icon: L.divIcon({ className: '', iconSize: [12, 12], iconAnchor: [6, 6], html: `<div class="route-node" style="--rc:${ROUTE_STYLE[focus.role].color}"></div>` }) })
           .bindTooltip(`${NODE_ICON(n)} ${n.name}`, { className: 'gmp-tip', direction: 'top' }).addTo(layer);
       });
     }
     [['A', plan.from], ['B', plan.to]].forEach(([label, id]) => {
       const n = NODE_BY_ID[id];
-      L.marker([n.lat, n.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="route-end" style="--rc:${label === 'A' ? '#2563eb' : '#0f172a'}">${label}</div>` }) })
+      L.marker([n.lat, n.lng], { title: `${label === 'A' ? 'Origin' : 'Destination'}: ${n.name}`, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div class="route-end" style="--rc:${label === 'A' ? '#2563eb' : '#0f172a'}">${label}</div>` }) })
         .bindTooltip(`${label === 'A' ? 'Origin' : 'Destination'}: ${n.name}`, { className: 'gmp-tip', direction: 'top' }).addTo(layer);
     });
     if (bounds.length) mapRef.current.fitBounds(L.latLngBounds(bounds).pad(0.15), { maxZoom: 7, animate: true });
@@ -192,7 +192,7 @@ function Comparison({ plan, selected, onSelect }) {
       actions={<Segmented options={[{ id: 'hours', label: 'Fastest' }, { id: 'cost', label: 'Cheapest' }, { id: 'risk', label: 'Lowest risk' }]} value={rankBy} onChange={setRankBy} />}
       bodyClass="p-0"
     >
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
         <table className="w-full min-w-[640px] text-sm">
           <thead className="text-left text-[10px] uppercase tracking-wider text-faint">
             <tr><th className="px-4 py-2">#</th><th className="px-2">Route</th><th className="px-2 text-right">Time</th><th className="px-2 text-right">Distance</th><th className="px-2 text-right">Cost</th><th className="px-2 text-right">Delay risk</th><th className="px-4">Notes</th></tr>
@@ -280,7 +280,7 @@ function AvoidList({ zones }) {
       bodyClass="p-2"
     >
       {sorted.length === 0 && <Empty>No avoid zones match the current filters.</Empty>}
-      <ul className="max-h-[420px] space-y-1 overflow-y-auto scroll-thin">
+      <ul className="max-h-[420px] space-y-1 overflow-y-auto scroll-thin" tabIndex={0} aria-label="Avoid zones">
         {sorted.map((z) => (
           <li key={z.id} className="flex items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-raised">
             <span className="mt-0.5 text-base" aria-hidden>{DISRUPTION_TYPES[z.type]?.icon}</span>
@@ -292,7 +292,7 @@ function AvoidList({ zones }) {
               <div className="text-[11px] leading-snug text-muted">{z.reason}</div>
               <div className="mt-0.5 text-[10px] text-faint">{z.modes.map((m) => MODE_BY_ID[m].icon).join(' ')} · {z.source === 'weather' ? `until ${tickDate(z.tEnd, sim.tick)}` : 'ongoing'}</div>
             </div>
-            <span className="badge shrink-0 capitalize" style={{ color: LEVEL_COLOR[z.level], background: `${LEVEL_COLOR[z.level]}1f` }}>{z.level}</span>
+            <span className="badge shrink-0 capitalize" style={{ color: `color-mix(in srgb, ${LEVEL_COLOR[z.level]} 45%, rgb(var(--fg)))`, background: `${LEVEL_COLOR[z.level]}1f` }}>{z.level}</span>
           </li>
         ))}
       </ul>
