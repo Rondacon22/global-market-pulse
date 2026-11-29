@@ -176,7 +176,7 @@ export function makeToolHandlers(getCtx) {
       };
     },
 
-    plan_route: ({ from, to, mode }) => {
+    plan_route: ({ from, to, mode, show = true }) => {
       const c = getCtx();
       const a = resolvePlace(from);
       const b = resolvePlace(to);
@@ -186,14 +186,13 @@ export function makeToolHandlers(getCtx) {
       }
       if (a.id === b.id) return { error: 'Origin and destination are the same place.' };
       const q = { from: a.id, to: b.id, mode };
-      c.setPlannerQuery(q);
-      c.setTab('routes');
+      if (show) { c.setPlannerQuery(q); c.setTab('routes'); }
       const plan = planRoutes(c.sim, q);
       if (!plan?.routes.length) {
         return { from: a.name, to: b.name, mode: MODE_BY_ID[mode].label, result: 'No open route by this mode right now.', avoid: plan?.avoid.map(routeSummary) || [] };
       }
       return {
-        from: a.name, to: b.name, mode: MODE_BY_ID[mode].label, shown_to_user: true,
+        from: a.name, to: b.name, mode: MODE_BY_ID[mode].label, route_query: `${a.id}>${b.id}:${mode}`, shown_to_user: show,
         recommended: routeSummary(plan.routes[0]),
         alternatives: plan.routes.slice(1).map(routeSummary),
         avoid: plan.avoid.map(routeSummary),

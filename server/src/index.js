@@ -23,8 +23,8 @@ import { NODE_BY_ID, MODE_BY_ID } from '../../src/data/logistics.js';
 import { sendPush, b64urlEncode } from './webpush.js';
 import { handleChat } from './chat.js';
 
-const CHAT_PER_IP_PER_HOUR = 60; // requests (a question with tool calls uses 2–4)
-const CHAT_PER_DAY = 600; // all visitors together; roughly $10/day at most with Claude Opus 5.5 — raise if needed
+// Free assistant: one request per question. Keeps one visitor from using up the shared free daily allowance.
+const CHAT_PER_IP_PER_HOUR = 30;
 
 const KEEP_CHECKPOINTS = WARMUP + 60; // enough for any browser to rebuild a full year
 const ALERT_HISTORY = 31; // longest alert lookback is 30 ticks
@@ -306,13 +306,10 @@ export class Market extends DurableObject {
       const { ip } = await req.json();
       const now = Date.now();
       const hour = Math.floor(now / 3_600_000);
-      const day = Math.floor(now / 86_400_000);
       this.sql.exec('DELETE FROM quota WHERE exp < ?', now);
       const bump = (k, exp) => this.sql.exec('INSERT INTO quota (k, n, exp) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n', k, exp).one().n;
       const perIp = bump(`ip:${ip}:${hour}`, (hour + 1) * 3_600_000);
-      if (perIp > CHAT_PER_IP_PER_HOUR) return json({ ok: false, reason: 'user', retryAfter: Math.ceil(((hour + 1) * 3_600_000 - now) / 1000) });
-      const total = bump(`day:${day}`, (day + 1) * 86_400_000);
-      if (total > CHAT_PER_DAY) return json({ ok: false, reason: 'daily', retryAfter: Math.ceil(((day + 1) * 86_400_000 - now) / 1000) });
+      if (perIp > CHAT_PER_IP_PER_HOUR) return json({ ok: false, retryAfter: Math.ceil(((hour + 1) * 3_600_000 - now) / 1000) });
       return json({ ok: true });
     }
 

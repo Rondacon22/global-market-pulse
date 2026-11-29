@@ -1,61 +1,88 @@
 /**
- * AI assistant endpoint: POST /api/chat
+ * Free AI assistant endpoint: POST /api/chat  (Cloudflare Workers AI, free daily allocation)
  *
- * The browser keeps the conversation and runs the tools (they read and drive the live
- * dashboard). This Worker holds the API key, fixes the system prompt and tool list,
- * enforces size and rate limits, and streams Claude's reply back as Server-Sent Events:
- *   data: {"t":"text","d":"..."}                      text as it is written
- *   data: {"t":"done","content":[...],"stop_reason":...}   the full assistant turn
- *   data: {"t":"error","error":"..."}
+ * The browser sends the recent conversation plus a compact JSON snapshot of the live
+ * dashboard data relevant to the question. The model answers from that data in a single
+ * request and may end its reply with action tags (e.g. [[open:routes]]) that the app
+ * carries out. Replies stream back as Server-Sent Events:
+ *   data: {"t":"text","d":"..."}   text as it is written
+ *   data: {"t":"done"}
+ *   data: {"t":"error","error":"daily_limit" | "unavailable"}
  */
-import Anthropic from '@anthropic-ai/sdk';
-import { TOOL_DEFS } from '../../src/assistant/toolDefs.js';
 import { SYSTEM_PROMPT } from './assistantPrompt.js';
 
-const MODEL = 'claude-opus-5-5';
-const MAX_MESSAGES = 40; // the app offers "New chat" before this
-const MAX_BODY_BYTES = 120_000;
-const MAX_USER_CHARS = 2000;
-
-// Streaming + client tools: stream tool inputs as generated; the browser validates them.
-const TOOLS = TOOL_DEFS.map((t) => ({ ...t, eager_input_streaming: true }));
+export const MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+const MAX_HISTORY = 8; // earlier turns kept for follow-up questions
+const MAX_USER_CHARS = 1000;
+const MAX_CONTEXT_CHARS = 7000;
 
 const sse = (obj) => `data: ${JSON.stringify(obj)}\n\n`;
 
-function validateMessages(messages) {
-  if (!Array.isArray(messages) || !messages.length) return 'messages must be a non-empty array';
-  if (messages.length > MAX_MESSAGES) return 'conversation_too_long';
-  if (messages[0].role !== 'user') return 'first message must be from the user';
-  if (messages[messages.length - 1].role !== 'user') return 'last message must be from the user';
-  for (const m of messages) {
-    if (m.role !== 'user' && m.role !== 'assistant') return 'only user and assistant messages are allowed';
-    if (typeof m.content === 'string') {
-      if (m.role === 'user' && m.content.length > MAX_USER_CHARS) return 'message too long';
-    } else if (!Array.isArray(m.content)) return 'invalid message content';
+function validate(body) {
+  const msgs = body?.messages;
+  if (!Array.isArray(msgs) || !msgs.length || msgs.length > 60) return 'invalid messages';
+  for (const m of msgs) {
+    if ((m.role !== 'user' && m.role !== 'assistant') || typeof m.content !== 'string') return 'invalid message';
+    if (m.content.length > 4000) return 'message too long';
   }
+  const last = msgs[msgs.length - 1];
+  if (last.role !== 'user') return 'last message must be from the user';
+  if (last.content.length > MAX_USER_CHARS) return 'message too long';
+  if (body.context != null && (typeof body.context !== 'string' || body.context.length > MAX_CONTEXT_CHARS)) return 'invalid context';
   return null;
 }
 
-/** Handle POST /api/chat. `checkQuota` returns { ok, retryAfter?, reason? }. */
+/** Pull text out of one Workers AI stream event (handles both event shapes it uses). */
+export function eventText(json) {
+  if (typeof json.response === 'string') return json.response;
+  const delta = json.choices?.[0]?.delta?.content;
+  return typeof delta === 'string' ? delta : '';
+}
+
+/** Re-emit a Workers AI SSE stream as our own simple events. */
+export async function pipeModelStream(stream, write) {
+  const reader = stream.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+      try {
+        const text = eventText(JSON.parse(data));
+        if (text) await write({ t: 'text', d: text });
+      } catch { /* ignore keep-alives and partial lines */ }
+    }
+  }
+}
+
+/** Handle POST /api/chat. `checkQuota` returns { ok, retryAfter? }. */
 export async function handleChat(req, env, checkQuota) {
-  const json = (data, status) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
-  if (!env.ANTHROPIC_API_KEY) return json({ error: 'not_configured' }, 503);
-  const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) return json({ error: 'conversation_too_long' }, 413);
+  const json = (data, status, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', ...headers } });
+  if (!env.AI) return json({ error: 'not_configured' }, 503);
   let body;
-  try { body = JSON.parse(raw); } catch { return json({ error: 'invalid json' }, 400); }
-  const problem = validateMessages(body?.messages);
-  if (problem) return json({ error: problem }, problem === 'conversation_too_long' ? 413 : 400);
+  try { body = await req.json(); } catch { return json({ error: 'invalid json' }, 400); }
+  const problem = validate(body);
+  if (problem) return json({ error: problem }, 400);
 
   const quota = await checkQuota();
-  if (!quota.ok) {
-    return new Response(JSON.stringify({ error: 'rate_limited', reason: quota.reason }), {
-      status: 429, headers: { 'content-type': 'application/json', 'retry-after': String(quota.retryAfter || 60) },
-    });
-  }
+  if (!quota.ok) return json({ error: 'rate_limited' }, 429, { 'retry-after': String(quota.retryAfter || 60) });
 
-  // ANTHROPIC_BASE_URL is only for local testing against a mock; production uses the default.
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 2, ...(env.ANTHROPIC_BASE_URL ? { baseURL: env.ANTHROPIC_BASE_URL } : {}) });
+  const history = body.messages.slice(-MAX_HISTORY);
+  const question = history.pop().content;
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...history,
+    { role: 'user', content: `LIVE DASHBOARD DATA (JSON, current as of this message):\n${body.context || '{}'}\n\nUSER QUESTION:\n${question}` },
+  ];
+
   const { readable, writable } = new TransformStream();
   const writer = writable.getWriter();
   const enc = new TextEncoder();
@@ -63,35 +90,19 @@ export async function handleChat(req, env, checkQuota) {
 
   const run = async () => {
     try {
-      const stream = client.beta.messages.stream({
-        model: MODEL,
-        // Cost cap for a public endpoint; answers are asked to be short.
-        max_tokens: 4096,
-        // Help-desk chat: low effort keeps replies quick; thinking stays adaptive.
-        output_config: { effort: 'low' },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default', // if a reply is declined by a safety classifier, retry on the recommended fallback model
-        cache_control: { type: 'ephemeral' }, // system prompt + tools are identical on every request
-        system: SYSTEM_PROMPT,
-        tools: TOOLS,
-        messages: body.messages,
-      });
-      stream.on('text', (delta) => { write({ t: 'text', d: delta }); });
-      const message = await stream.finalMessage();
-      await write({ t: 'done', content: message.content, stop_reason: message.stop_reason, stop_details: message.stop_details ?? null });
+      const stream = await env.AI.run(MODEL, { messages, stream: true, max_tokens: 700, temperature: 0.3 });
+      await pipeModelStream(stream, write);
+      await write({ t: 'done' });
     } catch (e) {
-      let error = 'The assistant is unavailable right now. Please try again in a moment.';
-      if (e instanceof Anthropic.RateLimitError) error = 'The assistant is busy right now. Please try again in a minute.';
-      else if (e instanceof Anthropic.AuthenticationError) error = 'The assistant is not set up correctly (API key rejected).';
-      else if (e instanceof Anthropic.BadRequestError) error = 'That conversation could not be processed. Start a new chat and try again.';
-      else if (e instanceof Anthropic.APIError) console.warn('chat api error', e.status, e.message);
-      else console.warn('chat error', e?.message || e);
-      await write({ t: 'error', error });
+      const msg = String(e?.message || e);
+      // Error 4006 = the account's free daily allocation is used up.
+      const daily = /4006|neuron|allocation|daily/i.test(msg);
+      if (!daily) console.warn('workers ai error', msg);
+      await write({ t: 'error', error: daily ? 'daily_limit' : 'unavailable' });
     } finally {
       writer.close().catch(() => {});
     }
   };
-  // Keep the Worker alive until the stream finishes.
   const done = run();
   return { response: new Response(readable, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } }), done };
 }

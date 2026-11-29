@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, X, Send, RotateCcw, Loader2, Check, AlertTriangle, Square } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
 import { DATA_CONFIG } from '../services/config';
-import { validateToolInput, TOOL_NAMES } from './toolDefs';
-import { makeToolHandlers, toolLabel } from './tools';
+import { makeToolHandlers } from './tools';
+import { buildContext, runActions, stripTags } from './context';
 import { load, save } from '../utils/storage';
 
-const MAX_API_MESSAGES = 34; // the server accepts 40; leave room for a final tool round
-const MAX_STEPS = 6; // tool round trips per question
+const MAX_API_MESSAGES = 50; // offer a fresh chat after this many messages
 
 const SUGGESTIONS = [
   'What’s the global market picture right now?',
@@ -91,7 +90,7 @@ export default function AssistantPanel() {
   ctxRef.current = market;
   const handlers = useMemo(() => makeToolHandlers(() => ctxRef.current), []);
 
-  const saved = useMemo(() => load('chat', null), []);
+  const saved = useMemo(() => load('chat2', null), []);
   const [display, setDisplay] = useState(() => saved?.display || []);
   const apiRef = useRef(saved?.api || []);
   const [busy, setBusy] = useState(false);
@@ -100,7 +99,7 @@ export default function AssistantPanel() {
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
 
-  useEffect(() => { save('chat', { display: display.slice(-60), api: apiRef.current }); }, [display]);
+  useEffect(() => { save('chat2', { display: display.slice(-60), api: apiRef.current }); }, [display]);
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }); }, [display]);
   useEffect(() => { if (assistantOpen) setTimeout(() => inputRef.current?.focus(), 150); }, [assistantOpen]);
 
@@ -124,86 +123,57 @@ export default function AssistantPanel() {
     if (!q || busy || !server || tooLong) return;
     setInput('');
     setBusy(true);
-    const api = [...apiRef.current, { role: 'user', content: q.slice(0, 2000) }];
+    const prior = [...apiRef.current].reverse().find((m) => m.role === 'user')?.content;
+    const api = [...apiRef.current, { role: 'user', content: q.slice(0, 1000) }];
     setDisplay((d) => [...d, { id: uid(), role: 'user', text: q }, { id: uid(), role: 'assistant', parts: [], pending: true }]);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    const appendText = (t) => patchLast((m) => {
-      const parts = m.parts.slice();
-      const last = parts[parts.length - 1];
-      if (last?.type === 'text') parts[parts.length - 1] = { ...last, text: last.text + t }; else parts.push({ type: 'text', text: t });
-      return { ...m, parts };
-    });
-    const note = (kind, t) => patchLast((m) => ({ ...m, parts: [...m.parts, { type: kind, text: t }] }));
+    const note = (kind, t) => patchLast((m) => ({ ...m, parts: [...m.parts, { type: kind, text: t, done: true }] }));
+    let reply = '';
 
     try {
-      for (let step = 0; step < MAX_STEPS; step += 1) {
-        const res = await fetch(`${server}/api/chat`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: api }), signal: ctrl.signal,
-        });
-        if (!res.ok) {
-          let err = {};
-          try { err = await res.json(); } catch { /* ignore */ }
-          if (res.status === 429) note('error', err.reason === 'daily' ? 'The assistant has reached today’s usage limit. Please try again tomorrow.' : 'You’re sending messages quickly. Please wait a little and try again.');
-          else if (res.status === 503 && err.error === 'not_configured') note('error', 'The assistant isn’t switched on yet: the alert server needs an Anthropic API key.');
-          else if (res.status === 413 || err.error === 'conversation_too_long') note('error', 'This chat is too long. Start a new chat to continue.');
-          else note('error', 'The assistant couldn’t answer. Please try again.');
-          break;
-        }
-        let final = null;
+      note('tool', 'Reading the live dashboard');
+      const context = buildContext(q, prior, handlers);
+      const res = await fetch(`${server}/api/chat`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: api, context }), signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        let err = {};
+        try { err = await res.json(); } catch { /* ignore */ }
+        if (res.status === 429) note('error', 'You’re asking quickly. Please wait a little and try again.');
+        else if (res.status === 503 && err.error === 'not_configured') note('error', 'The assistant isn’t switched on for this server yet.');
+        else note('error', 'The assistant couldn’t answer. Please try again.');
+        api.pop();
+      } else {
+        let failed = null;
         await readEvents(res, (ev) => {
-          if (ev.t === 'text') appendText(ev.d);
-          else if (ev.t === 'done') final = ev;
-          else if (ev.t === 'error') note('error', ev.error);
+          if (ev.t === 'text') {
+            reply += ev.d;
+            const shown = stripTags(reply);
+            patchLast((m) => {
+              const parts = m.parts.filter((p) => p.type !== 'text');
+              return { ...m, parts: [...parts, { type: 'text', text: shown }] };
+            });
+          } else if (ev.t === 'error') failed = ev.error;
         });
-        if (!final) break;
-        api.push({ role: 'assistant', content: final.content });
-        const uses = final.content.filter((b) => b.type === 'tool_use');
-
-        if (final.stop_reason === 'refusal') {
-          note('error', 'I can’t help with that request.');
-          if (uses.length) api.push({ role: 'user', content: uses.map((u) => ({ type: 'tool_result', tool_use_id: u.id, is_error: true, content: 'Not run.' })) });
-          break;
+        if (failed) {
+          note('error', failed === 'daily_limit'
+            ? 'The free assistant has used today’s allowance. It starts again at midnight UTC.'
+            : 'The assistant is unavailable right now. Please try again in a moment.');
         }
-        if (final.stop_reason !== 'tool_use' || !uses.length) {
-          if (final.stop_reason === 'max_tokens') note('error', 'The reply was cut short.');
-          // Answer any tool call that was cut off so the conversation stays valid.
-          if (uses.length) api.push({ role: 'user', content: uses.map((u) => ({ type: 'tool_result', tool_use_id: u.id, is_error: true, content: 'Not run: the reply was cut off.' })) });
-          break;
+        if (reply.trim()) {
+          runActions(reply, handlers).forEach((label) => note('tool', label));
+          api.push({ role: 'assistant', content: stripTags(reply).slice(0, 3000) });
+        } else {
+          api.pop();
         }
-
-        // Run the requested tools here in the browser and send all results back in one message.
-        const results = [];
-        for (const u of uses) {
-          const label = toolLabel(u.name, u.input);
-          note('tool', label);
-          const problem = !TOOL_NAMES.has(u.name) ? `Unknown tool ${u.name}` : validateToolInput(u.name, u.input);
-          if (problem) {
-            results.push({ type: 'tool_result', tool_use_id: u.id, is_error: true, content: JSON.stringify({ INVALID_INPUT: problem }) });
-            continue;
-          }
-          try {
-            const out = await handlers[u.name](u.input);
-            results.push({ type: 'tool_result', tool_use_id: u.id, content: JSON.stringify(out), ...(out?.error ? { is_error: true } : {}) });
-          } catch (e) {
-            results.push({ type: 'tool_result', tool_use_id: u.id, is_error: true, content: `Tool failed: ${e.message}` });
-          }
-        }
-        patchLast((m) => ({ ...m, parts: m.parts.map((p) => (p.type === 'tool' ? { ...p, done: true } : p)) }));
-        api.push({ role: 'user', content: results });
-        if (step === MAX_STEPS - 1) note('error', 'That took too many steps. Try asking in a simpler way.');
       }
     } catch (e) {
       if (e.name !== 'AbortError') note('error', 'Couldn’t reach the assistant. Check your connection and try again.');
+      if (reply.trim()) api.push({ role: 'assistant', content: stripTags(reply).slice(0, 3000) }); else api.pop();
     } finally {
-      // If stopped between a tool request and its results, answer the calls so the chat stays valid.
-      const last = api[api.length - 1];
-      if (last?.role === 'assistant' && Array.isArray(last.content)) {
-        const open = last.content.filter((b) => b.type === 'tool_use');
-        if (open.length) api.push({ role: 'user', content: open.map((u) => ({ type: 'tool_result', tool_use_id: u.id, is_error: true, content: 'Stopped by the user.' })) });
-      }
       apiRef.current = api;
-      patchLast((m) => ({ ...m, pending: false, parts: m.parts.map((p) => (p.type === 'tool' ? { ...p, done: true } : p)) }));
+      patchLast((m) => ({ ...m, pending: false }));
       setBusy(false);
       abortRef.current = null;
     }
@@ -271,7 +241,7 @@ export default function AssistantPanel() {
               className="input max-h-32 min-h-[40px] flex-1 resize-none"
               placeholder={tooLong ? 'Start a new chat to continue' : 'Ask anything about the dashboard…'}
               value={input}
-              maxLength={2000}
+              maxLength={1000}
               disabled={!server || tooLong}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }}
