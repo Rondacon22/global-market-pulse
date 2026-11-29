@@ -14,6 +14,7 @@ import DetailPanel from './components/DetailPanel';
 import Toasts from './components/Toasts';
 import WeatherPanel from './components/WeatherPanel';
 import RoutePlanner from './components/RoutePlanner';
+import AssistantPanel, { AssistantLauncher } from './assistant/AssistantPanel';
 import { WeatherEventPanel } from './components/WeatherEvent';
 import { DATA_CONFIG } from './services/config';
 
@@ -100,6 +101,8 @@ function Shell() {
       </div>
       <DetailPanel />
       <WeatherEventPanel />
+      <AssistantLauncher />
+      <AssistantPanel />
       <Toasts />
     </div>
   );

@@ -21,6 +21,10 @@ import { AlertEngine, SEVERITY, CUSTOM_METRIC_BY_ID, fmtChange } from '../../src
 import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
 import { NODE_BY_ID, MODE_BY_ID } from '../../src/data/logistics.js';
 import { sendPush, b64urlEncode } from './webpush.js';
+import { handleChat } from './chat.js';
+
+const CHAT_PER_IP_PER_HOUR = 60; // requests (a question with tool calls uses 2–4)
+const CHAT_PER_DAY = 600; // all visitors together; roughly $10/day at most with Claude Opus 5.5 — raise if needed
 
 const KEEP_CHECKPOINTS = WARMUP + 60; // enough for any browser to rebuild a full year
 const ALERT_HISTORY = 31; // longest alert lookback is 30 ticks
@@ -54,7 +58,7 @@ function withCors(res, origin) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const origin = allowedOrigin(req, env);
     if (req.method === 'OPTIONS') {
@@ -77,6 +81,16 @@ export default {
       return new Response(JSON.stringify({ error: 'origin not allowed' }), { status: 403, headers: { 'content-type': 'application/json' } });
     }
     const stub = env.MARKET.get(env.MARKET.idFromName('global'));
+    if (url.pathname === '/api/chat') {
+      if (req.method !== 'POST') return withCors(new Response('Method not allowed', { status: 405 }), origin);
+      if (!origin) return new Response(JSON.stringify({ error: 'origin not allowed' }), { status: 403, headers: { 'content-type': 'application/json' } });
+      const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
+      const checkQuota = async () => (await stub.fetch('https://internal/internal/chat-quota', { method: 'POST', body: JSON.stringify({ ip }) })).json();
+      const out = await handleChat(req, env, checkQuota);
+      if (out instanceof Response) return withCors(out, origin);
+      ctx.waitUntil(out.done);
+      return withCors(out.response, origin);
+    }
     const res = await stub.fetch(req);
     return withCors(res, origin);
   },
@@ -106,6 +120,7 @@ export class Market extends DurableObject {
     this.sql = ctx.storage.sql;
     this.sql.exec(`CREATE TABLE IF NOT EXISTS checkpoints (tick INTEGER PRIMARY KEY, data TEXT NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS quota (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL, payload TEXT NOT NULL, urgency TEXT NOT NULL, created INTEGER NOT NULL)`);
     this.sim = null;
     this.engine = new AlertEngine();
@@ -285,6 +300,21 @@ export class Market extends DurableObject {
     }
 
     if (req.method === 'POST' && pathname === '/api/ping') return json({ ok: true });
+
+    // Internal (Worker → Durable Object only): rate limits for the AI assistant.
+    if (req.method === 'POST' && pathname === '/internal/chat-quota') {
+      const { ip } = await req.json();
+      const now = Date.now();
+      const hour = Math.floor(now / 3_600_000);
+      const day = Math.floor(now / 86_400_000);
+      this.sql.exec('DELETE FROM quota WHERE exp < ?', now);
+      const bump = (k, exp) => this.sql.exec('INSERT INTO quota (k, n, exp) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n', k, exp).one().n;
+      const perIp = bump(`ip:${ip}:${hour}`, (hour + 1) * 3_600_000);
+      if (perIp > CHAT_PER_IP_PER_HOUR) return json({ ok: false, reason: 'user', retryAfter: Math.ceil(((hour + 1) * 3_600_000 - now) / 1000) });
+      const total = bump(`day:${day}`, (day + 1) * 86_400_000);
+      if (total > CHAT_PER_DAY) return json({ ok: false, reason: 'daily', retryAfter: Math.ceil(((day + 1) * 86_400_000 - now) / 1000) });
+      return json({ ok: true });
+    }
 
     if (req.method === 'POST' && pathname === '/api/subscribe') {
       let body;

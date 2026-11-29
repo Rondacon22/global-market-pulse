@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2 } from 'lucide-react';
+import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2, Sparkles } from 'lucide-react';
 import GlobalSearch from './GlobalSearch';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
@@ -111,7 +111,7 @@ function WatchlistMenu({ onClose }) {
 }
 
 export default function Header({ onToggleFilters }) {
-  const { theme, setTheme, unread, markRead, setTab, watchlist } = useMarket();
+  const { theme, setTheme, unread, markRead, setTab, watchlist, assistantOpen, setAssistantOpen } = useMarket();
   const [watchOpen, setWatchOpen] = useState(false);
   const wref = useRef(null);
   useEffect(() => {
@@ -141,6 +141,15 @@ export default function Header({ onToggleFilters }) {
         </div>
         <div className="flex items-center gap-1.5">
           <LiveIndicator />
+          <button
+            type="button"
+            className={`icon-btn ${assistantOpen ? 'border-accent/60 text-accent' : ''}`}
+            onClick={() => setAssistantOpen((o) => !o)}
+            title="Ask the AI assistant"
+            aria-label="Ask the AI assistant"
+          >
+            <Sparkles size={15} />
+          </button>
           <button
             type="button"
             className="icon-btn relative"

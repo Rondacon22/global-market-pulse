@@ -65,6 +65,7 @@ export function MarketProvider({ children }) {
   const [nextRefreshAt, setNextRefreshAt] = useState(Date.now() + DATA_CONFIG.refreshMs);
   const [livePaused, setLivePaused] = useState(false);
   const [tab, setTab] = useState('overview');
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [flyTo, setFlyTo] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(Date.now());
   // 'local' = browser-only simulation · 'connecting' · 'synced' = shared market from the alert server
@@ -401,6 +402,7 @@ export function MarketProvider({ children }) {
     injectShock, injectWeather, weatherOn, setWeatherOn,
     injectDisruption, avoidOn, setAvoidOn, weatherType, setWeatherType, transportMode, setTransportMode, riskLevel, setRiskLevel,
     savedRoutes, saveRoute, removeRoute, plannerQuery, setPlannerQuery, openAlert,
+    assistantOpen, setAssistantOpen,
     syncStatus, resync, pushState, tickMs: TICK_MS,
     tab, setTab,
     notifyPrefs, setNotifyPrefs,

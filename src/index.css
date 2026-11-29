@@ -162,3 +162,13 @@ input[type='range'].slider::-moz-range-thumb { width: 12px; height: 12px; border
 .route-node { width: 12px; height: 12px; border-radius: 9999px; background: rgb(var(--panel)); border: 3px solid var(--rc); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
 .route-end { width: 26px; height: 26px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
   color: #fff; background: var(--rc); border: 3px solid rgb(var(--panel)); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+
+/* ---------- Assistant ---------- */
+.chat-md p { margin: 0 0 .45rem; line-height: 1.5; }
+.chat-md p:last-child { margin-bottom: 0; }
+.chat-md ul, .chat-md ol { margin: 0 0 .45rem; padding-left: 1.15rem; line-height: 1.5; }
+.chat-md ul { list-style: disc; }
+.chat-md ol { list-style: decimal; }
+.chat-md li { margin: .1rem 0; }
+.chat-md b { font-weight: 600; }
+.chat-md code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: .85em; padding: .05rem .3rem; border-radius: .3rem; background: rgb(var(--raised)); border: 1px solid rgb(var(--line)); }
