@@ -116,7 +116,7 @@ export async function notifyAlerts(alerts, prefs) {
     const sev = SEVERITY[a.severity];
     // eslint-disable-next-line no-await-in-loop
     await show(`${sev.emoji} ${sev.label}: ${meta ? `${flagEmoji(meta.iso2)} ` : ''}${a.location}`, {
-      body: `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
+      body: a.weather ? a.message : `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
       tag: a.key,
       renotify: true,
       requireInteraction: a.severity === 'critical',

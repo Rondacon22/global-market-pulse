@@ -26,7 +26,7 @@ export default function Toasts() {
               <button
                 type="button"
                 className="min-w-0 flex-1 text-left"
-                onClick={() => { setTab('overview'); select({ type: 'country', id: t.iso3 }); dismissToast(t.toastId); }}
+                onClick={() => { setTab('overview'); select(t.eventId ? { type: 'weather', id: t.eventId } : { type: 'country', id: t.iso3 }); dismissToast(t.toastId); }}
               >
                 <div className="flex items-center gap-2">
                   <SeverityBadge severity={t.severity} />

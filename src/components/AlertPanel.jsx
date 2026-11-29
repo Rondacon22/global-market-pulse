@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellRing, Star, UserCog } from 'lucide-react';
+import { BellRing, Star, UserCog, CloudSun } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
 import { clockTime, timeAgo } from '../utils/format';
@@ -23,6 +23,7 @@ export function AlertRow({ a, onClick, compact = false }) {
             <SeverityBadge severity={a.severity} />
             <span className="truncate text-sm font-semibold text-fg">{flagEmoji(meta.iso2)} {a.location}</span>
             {a.custom && <span className="badge bg-accent/15 text-accent ring-1 ring-accent/30"><UserCog size={10} /> Custom</span>}
+            {a.weather && <span className="badge bg-accent/10 text-accent ring-1 ring-accent/25"><CloudSun size={10} /> Weather</span>}
             {a.escalated && <span className="badge bg-down/10 text-down">↑ escalated</span>}
           </div>
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs">
@@ -44,9 +45,12 @@ export function AlertRow({ a, onClick, compact = false }) {
 }
 
 export default function AlertPanel({ className = '' }) {
-  const { alerts, select, watchlist, setTab } = useMarket();
+  const { alerts, select, watchlist, setTab, sim } = useMarket();
+  // Weather alerts open the event card while the event is still known; otherwise the country.
+  const target = (a) => (a.eventId && sim.weatherLog.some((e) => e.id === a.eventId) ? { type: 'weather', id: a.eventId } : { type: 'country', id: a.iso3 });
   const [filter, setFilter] = useState('all');
   const [watchOnly, setWatchOnly] = useState(false);
+  const [weatherOnly, setWeatherOnly] = useState(false);
   const [, force] = useState(0);
   useEffect(() => {
     const id = setInterval(() => force((x) => x + 1), 15000);
@@ -56,7 +60,8 @@ export default function AlertPanel({ className = '' }) {
   const list = useMemo(() => alerts
     .filter((a) => filter === 'all' || a.severity === filter)
     .filter((a) => !watchOnly || watchlist.countries.includes(a.iso3))
-    .slice(0, 60), [alerts, filter, watchOnly, watchlist]);
+    .filter((a) => !weatherOnly || a.weather)
+    .slice(0, 60), [alerts, filter, watchOnly, weatherOnly, watchlist]);
 
   const counts = alerts.reduce((acc, a) => ({ ...acc, [a.severity]: (acc[a.severity] || 0) + 1 }), {});
 
@@ -79,14 +84,17 @@ export default function AlertPanel({ className = '' }) {
         ].map(([id, label]) => (
           <button key={id} type="button" className={`chip ${filter === id ? 'chip-on' : ''}`} onClick={() => setFilter(id)}>{label}</button>
         ))}
-        <button type="button" className={`chip ml-auto ${watchOnly ? 'chip-on' : ''}`} onClick={() => setWatchOnly((w) => !w)} title="Only watched countries">
+        <button type="button" className={`chip ml-auto ${weatherOnly ? 'chip-on' : ''}`} onClick={() => setWeatherOnly((w) => !w)} title="Only weather alerts">
+          <CloudSun size={11} /> Weather
+        </button>
+        <button type="button" className={`chip ${watchOnly ? 'chip-on' : ''}`} onClick={() => setWatchOnly((w) => !w)} title="Only watched countries">
           <Star size={11} className={watchOnly ? 'fill-warn text-warn' : ''} /> Watched
         </button>
       </div>
       <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 scroll-thin">
         {list.length === 0 && <Empty>No alerts match these filters.</Empty>}
         {list.map((a) => (
-          <AlertRow key={a.id} a={a} onClick={() => { setTab('overview'); select({ type: 'country', id: a.iso3 }); }} />
+          <AlertRow key={a.id} a={a} onClick={() => { setTab('overview'); select(target(a)); }} />
         ))}
       </ul>
     </Card>

@@ -7,6 +7,7 @@ import { load, save } from '../utils/storage';
 import { chartTheme } from '../utils/colors';
 import { DEFAULT_NOTIFY_PREFS, filterForNotify, notifyAlerts, syncPushSubscription } from '../services/notifications';
 import { TICK_MS, tickStartMs } from '../engine/simulator';
+import { WEATHER_SCENARIOS } from '../data/weather';
 
 const MarketContext = createContext(null);
 
@@ -42,6 +43,7 @@ export function MarketProvider({ children }) {
     try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch { return 'dark'; }
   });
   const [palette, setPalette] = useState(() => load('palette', 'standard'));
+  const [weatherOn, setWeatherOn] = useState(() => load('weatherOn', true));
   const [selection, setSelection] = useState(null);
   const [watchlist, setWatchlist] = useState(() => load('watchlist', { countries: ['USA', 'PAK', 'IND'], sectors: ['technology'] }));
   const [rules, setRules] = useState(() => load('rules', DEFAULT_RULES));
@@ -76,6 +78,7 @@ export function MarketProvider({ children }) {
   // Persist preferences.
   useEffect(() => save('theme', theme), [theme]);
   useEffect(() => save('palette', palette), [palette]);
+  useEffect(() => save('weatherOn', weatherOn), [weatherOn]);
   useEffect(() => save('watchlist', watchlist), [watchlist]);
   useEffect(() => save('rules', rules), [rules]);
   useEffect(() => save('notifyPrefs', notifyPrefs), [notifyPrefs]);
@@ -138,6 +141,13 @@ export function MarketProvider({ children }) {
       return false;
     }
   }, [seedAlerts, service]);
+
+  // If the server was unreachable (or restarting), keep retrying quietly every minute.
+  useEffect(() => {
+    if (!service.server || syncStatus !== 'local') return undefined;
+    const id = setInterval(() => { resync(); }, 60_000);
+    return () => clearInterval(id);
+  }, [syncStatus, resync, service]);
 
   useEffect(() => {
     seedAlerts();
@@ -290,6 +300,17 @@ export function MarketProvider({ children }) {
   const removeRule = useCallback((id) => setRules((rs) => rs.filter((r) => r.id !== id)), []);
   const toggleRule = useCallback((id) => setRules((rs) => rs.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))), []);
 
+  const injectWeather = useCallback((scenarioId) => {
+    const sc = WEATHER_SCENARIOS.find((x) => x.id === scenarioId);
+    if (!sc) return;
+    const ev = sim.injectWeather(sc);
+    if (syncRef.current === 'synced') setSyncStatus('scenario');
+    setWeatherOn(true);
+    localStep();
+    setSelection({ type: 'weather', id: ev.id });
+    setFlyTo({ type: 'weather', id: ev.id, nonce: Date.now() });
+  }, [localStep, sim]);
+
   const injectShock = useCallback((type, iso3) => {
     sim.injectShock(type, iso3);
     // A shock only changes this browser's copy, so leave the shared clock until "Back to live".
@@ -318,7 +339,7 @@ export function MarketProvider({ children }) {
     toasts, dismissToast: (id) => setToasts((t) => t.filter((x) => x.toastId !== id)),
     unread, markRead: () => setUnread(0),
     refreshMs, setRefreshMs, nextRefreshAt, livePaused, setLivePaused, refreshNow: doRefresh, lastUpdated,
-    injectShock,
+    injectShock, injectWeather, weatherOn, setWeatherOn,
     syncStatus, resync, pushState, tickMs: TICK_MS,
     tab, setTab,
     notifyPrefs, setNotifyPrefs,

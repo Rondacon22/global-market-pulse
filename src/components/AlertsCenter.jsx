@@ -190,6 +190,13 @@ function Thresholds() {
                 ))}
               </tr>
             ))}
+            <tr className="border-t border-line/50">
+              <td className="px-4 py-2 font-medium text-fg">Weather event impact</td>
+              <td className="px-2 py-2 text-muted">forecast</td>
+              <td className="px-2 py-2 text-muted">Medium</td>
+              <td className="px-2 py-2 text-muted">High</td>
+              <td className="px-4 py-2 text-muted">Severe</td>
+            </tr>
           </tbody>
         </table>
       </div>

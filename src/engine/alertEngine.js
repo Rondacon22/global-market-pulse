@@ -6,6 +6,8 @@ import { COUNTRY_BY_ISO3 } from '../data/countries';
 import { SECTORS, SECTOR_BY_ID } from '../data/sectors';
 import { pctChange, diff } from './metrics';
 import { hashString } from './rng';
+import { ZONE_BY_ID } from '../data/weather';
+import { assessImpact, eventStatus, hoursUntil, eventLabel, expectPhrase, eventConfidence } from './weather';
 
 export const SEVERITY = {
   watch: { id: 'watch', label: 'Watch', emoji: '🟢', rank: 1 },
@@ -153,7 +155,57 @@ export class AlertEngine {
         raised.push(alert);
       });
     });
+    this.evaluateWeather(sim, i, time, raised);
     return raised;
+  }
+
+  /**
+   * Weather risks: one alert per forecast/active event whose impact score is Medium or
+   * higher (Medium → Watch, High → Warning, Severe → Critical). Raised when announced,
+   * re-raised only if it escalates; cleared when the event ends.
+   */
+  evaluateWeather(sim, i, time, raised) {
+    if (!sim.weatherLog) return;
+    const t = sim.tick - (sim.length - 1 - i);
+    const live = new Set();
+    sim.weatherLog.forEach((ev) => {
+      const status = eventStatus(ev, t);
+      if (status !== 'forecast' && status !== 'active') return;
+      const imp = assessImpact(ev);
+      if (!imp.severity) return;
+      const key = `wx:${ev.id}`;
+      live.add(key);
+      const prev = this.active.get(key);
+      if (prev && SEVERITY[prev.severity].rank >= SEVERITY[imp.severity].rank) return;
+      const zone = ZONE_BY_ID[ev.zone];
+      const label = eventLabel(ev);
+      const top = imp.items[0];
+      const hrs = hoursUntil(ev, t);
+      const alert = {
+        id: nextId(),
+        key,
+        ruleId: 'weather',
+        time,
+        iso3: ev.iso3,
+        location: zone.name,
+        metric: `${label} · ${top.label}`,
+        window: status === 'forecast' ? `${hrs} hrs` : 'now',
+        change: top.dir * top.mid,
+        unit: top.kind === 'price' ? 'pp' : '%',
+        severity: imp.severity,
+        escalated: !!prev,
+        message: status === 'forecast'
+          ? `${label} expected near ${zone.name} in ${hrs} hrs (${Math.round(eventConfidence(ev, t) * 100)}% confidence). ${expectPhrase(ev)}`
+          : `${label} hitting ${zone.name} now. ${expectPhrase(ev)}`,
+        custom: false,
+        weather: true,
+        eventId: ev.id,
+        eventType: ev.type,
+      };
+      this.active.set(key, alert);
+      raised.push(alert);
+    });
+    [...this.active.keys()].forEach((k) => { if (k.startsWith('wx:') && !live.has(k)) this.active.delete(k); });
   }
 
   /** Evaluate user-defined rules. Fires once on each false→true transition. */

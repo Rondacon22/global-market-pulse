@@ -124,3 +124,25 @@ input[type='range'].slider::-moz-range-thumb { width: 12px; height: 12px; border
 }
 
 @keyframes toastTimer { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+
+/* ---------- Weather layer ---------- */
+.wx-chip { display: inline-flex; align-items: center; gap: 2px; transform: translate(-50%, -50%); white-space: nowrap;
+  padding: 1px 6px 1px 4px; border-radius: 9999px; font-size: 11px; line-height: 16px; cursor: pointer;
+  background: rgb(var(--panel) / .88); color: rgb(var(--fg)); border: 1px solid rgb(var(--line)); box-shadow: 0 2px 8px -2px rgba(0,0,0,.4); }
+.wx-chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.wx-chip-event { border-color: rgb(var(--warn) / .7); box-shadow: 0 0 0 2px rgb(var(--warn) / .25), 0 2px 8px -2px rgba(0,0,0,.4); }
+.gmp-map .wx-chip.minor { display: none; }
+.gmp-map.labels-on .wx-chip.minor { display: inline-flex; }
+@keyframes wxPulse { 0%, 100% { fill-opacity: .16 } 50% { fill-opacity: .38 } }
+@keyframes wxFlicker { 0%, 100% { fill-opacity: .2 } 45% { fill-opacity: .42 } 50% { fill-opacity: .12 } 55% { fill-opacity: .4 } }
+@keyframes wxRipple { to { stroke-dashoffset: -44 } }
+@keyframes wxSpin { to { transform: rotate(-360deg) } }
+.wx-area.wx-active.wx-heatwave, .wx-area.wx-active.wx-drought { animation: wxPulse 2.6s ease-in-out infinite; }
+.wx-area.wx-active.wx-flood { stroke-dasharray: 10 12; animation: wxRipple 1.6s linear infinite, wxPulse 3s ease-in-out infinite; }
+.wx-area.wx-active.wx-storm { animation: wxFlicker 1.8s ease-in-out infinite; }
+.wx-area.wx-active.wx-snow { animation: wxPulse 4s ease-in-out infinite; }
+.wx-area.wx-forecast { animation: wxRipple 3s linear infinite; }
+.wx-track { animation: wxRipple 1.4s linear infinite; }
+.wx-cyclone { animation: wxSpin 2.4s linear infinite; filter: drop-shadow(0 0 6px rgba(239,68,68,.7)); cursor: pointer; }
+.wx-selected { stroke-width: 4px !important; }
+.wx-cyclone.wx-selected { filter: drop-shadow(0 0 10px rgb(var(--accent))); }

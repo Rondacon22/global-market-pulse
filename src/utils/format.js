@@ -23,3 +23,11 @@ export function dayLabel(i, n, style = 'short') {
   if (style === 'month') return d.toLocaleDateString([], { month: 'short', year: '2-digit' });
   return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
+
+/** Calendar date for a simulation tick (1 tick = 1 day), relative to the latest tick. */
+export function tickDate(tick, nowTick, style = 'short') {
+  const d = new Date();
+  d.setDate(d.getDate() + (tick - nowTick));
+  if (style === 'weekday') return d.toLocaleDateString([], { weekday: 'short' });
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}

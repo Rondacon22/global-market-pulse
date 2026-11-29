@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Map as MapIcon, Layers, Users, GitCompare, BellRing, Database } from 'lucide-react';
+import { Map as MapIcon, Layers, Users, GitCompare, BellRing, Database, CloudSun } from 'lucide-react';
 import { MarketProvider, useMarket } from './store/MarketContext';
 import Header from './components/Header';
 import FilterBar from './components/FilterBar';
@@ -12,10 +12,13 @@ import DemographicsPanel from './components/DemographicsPanel';
 import ComparisonTool from './components/ComparisonTool';
 import DetailPanel from './components/DetailPanel';
 import Toasts from './components/Toasts';
+import WeatherPanel from './components/WeatherPanel';
+import { WeatherEventPanel } from './components/WeatherEvent';
 import { DATA_CONFIG } from './services/config';
 
 const TABS = [
   { id: 'overview', label: 'Live map', icon: MapIcon },
+  { id: 'weather', label: 'Weather', icon: CloudSun },
   { id: 'sectors', label: 'Sectors & trends', icon: Layers },
   { id: 'demographics', label: 'Demographics', icon: Users },
   { id: 'compare', label: 'Compare', icon: GitCompare },
@@ -76,6 +79,7 @@ function Shell() {
           <Tabs />
           <div key={tab} className="animate-fadeUp">
             {tab === 'overview' && <Overview />}
+            {tab === 'weather' && <WeatherPanel />}
             {tab === 'sectors' && <SectorDashboard />}
             {tab === 'demographics' && <DemographicsPanel />}
             {tab === 'compare' && <ComparisonTool />}
@@ -87,11 +91,12 @@ function Shell() {
               Data source: <b className="text-muted">{DATA_CONFIG.source === 'hybrid' ? 'World Bank + IMF reference data, simulated markets' : 'Simulated (realistic synthetic data)'}</b>
               · each refresh = one trading session
             </span>
-            <span>Adapters ready for World Bank, IMF, Alpha Vantage, Finnhub & News API · not investment advice</span>
+            <span>Adapters ready for World Bank, IMF, Alpha Vantage, Finnhub, News API, OpenWeatherMap, Tomorrow.io &amp; NOAA · not investment advice</span>
           </footer>
         </main>
       </div>
       <DetailPanel />
+      <WeatherEventPanel />
       <Toasts />
     </div>
   );

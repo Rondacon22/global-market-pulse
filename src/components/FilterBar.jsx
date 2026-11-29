@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight } from 'lucide-react';
+import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight, CloudLightning } from 'lucide-react';
 import { notifyStatus } from './PhoneAlerts';
 import { useMarket } from '../store/MarketContext';
 import { METRIC_LIST, RANGES } from '../engine/metrics';
 import { REGIONS, COUNTRIES } from '../data/countries';
 import { SECTORS } from '../data/sectors';
 import { SHOCK_TYPES } from '../engine/simulator';
+import { WEATHER_SCENARIOS } from '../data/weather';
 import { Segmented } from './ui';
 
 const METRIC_ICONS = { growth: TrendingUp, spending: ShoppingBag, stock: LineChart, inflation: Flame, demand: Gauge };
@@ -20,7 +21,8 @@ function Section({ title, children }) {
 }
 
 function ShockLab() {
-  const { injectShock } = useMarket();
+  const { injectShock, injectWeather } = useMarket();
+  const [wx, setWx] = useState('karachi-cyclone');
   const [type, setType] = useState('crash');
   const [iso, setIso] = useState('PAK');
   return (
@@ -35,6 +37,13 @@ function ShockLab() {
         </select>
         <button type="button" className="btn w-full text-xs" onClick={() => injectShock(type, iso)}>
           <Zap size={13} className="text-warn" /> Simulate shock
+        </button>
+        <div className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-faint">Weather scenario</div>
+        <select className="input py-1.5 text-xs" value={wx} onChange={(e) => setWx(e.target.value)} aria-label="Weather scenario">
+          {WEATHER_SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+        <button type="button" className="btn w-full text-xs" onClick={() => injectWeather(wx)}>
+          <CloudLightning size={13} className="text-accent" /> Simulate weather
         </button>
       </div>
     </Section>

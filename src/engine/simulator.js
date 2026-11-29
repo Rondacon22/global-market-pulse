@@ -18,6 +18,8 @@ import { CITIES } from '../data/cities';
 import { SECTORS, SECTOR_TILTS } from '../data/sectors';
 import { TRENDING_CATALOG } from '../data/trending';
 import { mulberry32, gaussian, clamp } from './rng';
+import { COMMODITIES, ZONE_BY_ID } from '../data/weather';
+import { maybeSpawnWeather, weatherEffects, pruneWeather, addWeatherEvent } from './weather';
 
 export const HISTORY_DAYS = 365;
 /** Simulated trading session length in real time. */
@@ -27,6 +29,8 @@ export const EPOCH = Date.UTC(2026, 0, 1);
 /** Ticks replayed from a checkpoint to rebuild a full year of history (+ burn-in). */
 export const WARMUP = HISTORY_DAYS + 40;
 export const SEED = 20261128;
+/** Bump when the checkpoint format or simulation rules change (server re-bootstraps). */
+export const CHECKPOINT_VERSION = 2;
 export const wallTick = (now = Date.now()) => Math.floor((now - EPOCH) / TICK_MS);
 export const tickStartMs = (tick) => EPOCH + tick * TICK_MS;
 
@@ -100,6 +104,11 @@ export class MarketSimulator {
     });
     CITIES.forEach((city) => { this.cities[city.id] = { meta: city, cur: 100, hist: [] }; });
     TRENDING_CATALOG.forEach((t) => { this.trending[t.id] = { meta: t, cur: t.base, hist: [] }; });
+    this.commodities = {};
+    COMMODITIES.forEach((c) => { this.commodities[c.id] = { meta: c, cur: c.base, hist: [] }; });
+    this.weather = []; // forecast + active weather events
+    this.weatherLog = []; // every event still inside the history window (for replay & charts)
+    this.weatherSeq = 0;
   }
 
   clearHistory() {
@@ -109,6 +118,7 @@ export class MarketSimulator {
     });
     Object.values(this.cities).forEach((c) => { c.hist.length = 0; });
     Object.values(this.trending).forEach((t) => { t.hist.length = 0; });
+    Object.values(this.commodities).forEach((c) => { c.hist.length = 0; });
   }
 
   /** Fresh starting conditions at tick `t` (deterministic). */
@@ -133,8 +143,12 @@ export class MarketSimulator {
     });
     Object.values(this.cities).forEach((c) => { c.cur = 100; });
     Object.values(this.trending).forEach((x) => { x.cur = x.meta.base; });
+    Object.values(this.commodities).forEach((x) => { x.cur = x.meta.base * (0.92 + 0.16 * rand()); });
     this.shocks = [];
     this.shockSeq = 0;
+    this.weather = [];
+    this.weatherLog = [];
+    this.weatherSeq = 0;
     this.tick = t;
     this.clearHistory();
   }
@@ -152,6 +166,10 @@ export class MarketSimulator {
       c,
       y: Object.values(this.cities).map((x) => x.cur),
       r: Object.values(this.trending).map((x) => x.cur),
+      v: CHECKPOINT_VERSION,
+      k: Object.values(this.commodities).map((x) => x.cur),
+      wq: this.weatherSeq,
+      w: this.weather.map((e) => [e.id, e.type, e.zone, e.tAnn, e.tStart, e.tEnd, e.intensity, e.conf0, e.bend]),
     };
   }
 
@@ -169,8 +187,18 @@ export class MarketSimulator {
     Object.values(this.trending).forEach((x, i) => { x.cur = cp.r[i]; });
     this.shocks = cp.s.map(([id, type, iso3, sector, days, total, mag]) => ({ id, type, iso3, sector, days, total, mag }));
     this.shockSeq = cp.q;
+    this.restoreWeather(cp);
+    this.weatherLog = this.weather.slice();
     this.tick = cp.t;
     this.clearHistory();
+  }
+
+  restoreWeather(cp) {
+    if (cp.k) Object.values(this.commodities).forEach((x, i) => { x.cur = cp.k[i]; });
+    this.weatherSeq = cp.wq || 0;
+    this.weather = (cp.w || []).map(([id, type, zone, tAnn, tStart, tEnd, intensity, conf0, bend]) => ({
+      id, type, zone, iso3: ZONE_BY_ID[zone]?.iso3, tAnn, tStart, tEnd, intensity, conf0, bend,
+    }));
   }
 
   /**
@@ -181,6 +209,10 @@ export class MarketSimulator {
     this.clearHistory();
     rows.forEach((cp) => { this.restoreValuesOnly(cp); this.recordHistory(); });
     const last = rows[rows.length - 1];
+    const seen = new Map();
+    rows.forEach((cp) => { this.restoreWeather(cp); this.weather.forEach((e) => seen.set(e.id, e)); });
+    this.restoreWeather(last);
+    this.weatherLog = [...seen.values()];
     this.shocks = last.s.map(([id, type, iso3, sector, days, total, mag]) => ({ id, type, iso3, sector, days, total, mag }));
   }
 
@@ -196,6 +228,7 @@ export class MarketSimulator {
     });
     Object.values(this.cities).forEach((x, i) => { x.cur = cp.y[i]; });
     Object.values(this.trending).forEach((x, i) => { x.cur = cp.r[i]; });
+    if (cp.k) Object.values(this.commodities).forEach((x, i) => { x.cur = cp.k[i]; });
     this.tick = cp.t;
     this.shockSeq = cp.q;
   }
@@ -208,6 +241,7 @@ export class MarketSimulator {
     });
     Object.values(this.cities).forEach((c) => pushCapped(c.hist, c.cur, cap));
     Object.values(this.trending).forEach((t) => pushCapped(t.hist, t.cur, cap));
+    Object.values(this.commodities).forEach((c) => pushCapped(c.hist, c.cur, cap));
   }
 
   /** Step forward until `target` tick. `onTick(sim)` runs after each step. */
@@ -289,10 +323,18 @@ export class MarketSimulator {
     this.tick += 1;
     this.rand = tickRng(this.seed, this.tick);
     if (this.rand() < shockRate) this.spawnShock();
+    const wx = weatherEffects(this, this.tick);
 
     Object.values(this.countries).forEach((c) => {
       const { meta, cur } = c;
       const sh = this.shockEffects(meta.iso3);
+      const w = wx.country[meta.iso3];
+      if (w) {
+        sh.inflation += w.inflation;
+        sh.supply += w.supply;
+        sh.sentiment += w.sentiment;
+        Object.entries(w.sectors).forEach(([k, v]) => { sh.sectors[k] = (sh.sectors[k] || 0) + v; });
+      }
       const n = () => this.n();
 
       cur.growth += 0.04 * (meta.baseGrowth - cur.growth) + 0.05 * n() + sh.growth + 0.02 * cur.sentiment;
@@ -329,7 +371,14 @@ export class MarketSimulator {
     Object.values(this.trending).forEach((t) => {
       t.cur += 0.06 * (t.meta.base - t.cur) + 1.6 * this.n();
     });
+
+    Object.values(this.commodities).forEach((c) => {
+      const drift = 0.03 * Math.log(c.meta.base / c.cur) + (wx.commodity[c.meta.id] || 0);
+      c.cur *= Math.exp(clamp(drift + c.meta.vol * this.n(), -0.15, 0.15));
+    });
+    maybeSpawnWeather(this, this.rand);
     this.recordHistory();
+    pruneWeather(this, this.tick - this.historyCap);
 
     this.shocks.forEach((s) => { s.days -= 1; });
     this.shocks = this.shocks.filter((s) => s.days > -10); // keep briefly for "recent shocks" display
@@ -341,6 +390,14 @@ export class MarketSimulator {
   tick() {
     this.step();
     this.listeners.forEach((fn) => fn(this));
+  }
+
+  /** Inject a weather scenario: announced now, starting in 3 days (Scenario lab). */
+  injectWeather({ zone, type, intensity = 0.85, lead = 3, duration = 5 }) {
+    return addWeatherEvent(this, {
+      type, zone, tAnn: this.tick, tStart: this.tick + lead, tEnd: this.tick + lead + duration - 1,
+      intensity, conf0: 0.72, bend: 0.4,
+    });
   }
 
   /** Manually inject a shock (used by the "simulate shock" demo button). */

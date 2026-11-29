@@ -9,6 +9,9 @@ import { METRICS, pctChange, diff, metricValue, formatMetric, demandIndex } from
 import { countryDemographics } from '../engine/demographics';
 import { dayLabel, fmtPop, fmtUsd, timeAgo } from '../utils/format';
 import { ChartTooltip, Delta, ExportMenu, SeverityBadge, Stat } from './ui';
+import { WEATHER_TYPES, ZONE_BY_ID } from '../data/weather';
+import { assessImpact, eventLabel, eventStatus } from '../engine/weather';
+import { tickDate } from '../utils/format';
 
 function trendSummary({ name, c, idx, rangeDays, rangeLabel, sectors }) {
   const g = c.hist.growth[idx];
@@ -39,7 +42,7 @@ export default function DetailPanel() {
   const ref = useRef(null);
 
   const ctx = useMemo(() => {
-    if (!selection) return null;
+    if (!selection || (selection.type !== 'country' && selection.type !== 'city')) return null;
     const isCity = selection.type === 'city';
     const city = isCity ? CITY_BY_ID[selection.id] : null;
     const iso3 = isCity ? city.iso3 : selection.id;
@@ -147,6 +150,34 @@ export default function DetailPanel() {
               </ul>
             </div>
           )}
+
+          {(() => {
+            const T = sim.tick - (N - 1 - idx);
+            const wx = sim.weatherLog.filter((e) => e.iso3 === iso3 && ['forecast', 'active'].includes(eventStatus(e, T)));
+            if (!wx.length) return null;
+            return (
+              <div>
+                <div className="label">Weather risks</div>
+                <ul className="space-y-1.5">
+                  {wx.map((e) => {
+                    const imp = assessImpact(e);
+                    return (
+                      <li key={e.id}>
+                        <button type="button" onClick={() => select({ type: 'weather', id: e.id }, { fly: false })} className="flex w-full items-center gap-2 rounded-lg border border-line bg-raised p-2 text-left text-xs hover:border-accent/40">
+                          <span className="text-base" aria-hidden>{WEATHER_TYPES[e.type].icon}</span>
+                          <span className="min-w-0 flex-1">
+                            <b className="text-fg">{eventLabel(e)}</b> <span className="text-muted">· {ZONE_BY_ID[e.zone].name} · {eventStatus(e, T) === 'active' ? 'now' : `from ${tickDate(e.tStart, sim.tick)}`}</span>
+                            <span className="block truncate text-muted">{imp.items.slice(0, 2).map((i) => `${i.label} ${i.dir > 0 ? '↑' : '↓'}`).join(' · ')}</span>
+                          </span>
+                          <span className="shrink-0 font-semibold" style={{ color: imp.color }}>{imp.score}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })()}
 
           {/* 12-month sparkline */}
           <div>

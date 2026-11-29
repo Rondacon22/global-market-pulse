@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { feature } from 'topojson-client';
 import world from 'world-atlas/countries-110m.json';
-import { Map as MapIcon, Maximize2 } from 'lucide-react';
+import { Map as MapIcon, Maximize2, CloudSun } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_NUMERIC, COUNTRY_BY_ISO3, COUNTRIES, flagEmoji } from '../data/countries';
 import { CITIES } from '../data/cities';
@@ -12,6 +12,9 @@ import { METRICS, metricValue, formatMetric, stockScaleFor, fastMoveDirection, c
 import { heatColor, legendStops, STATUS } from '../utils/colors';
 import { Card } from './ui';
 import TimeSlider from './TimeSlider';
+import { WEATHER_ZONES, ZONE_BY_ID, WEATHER_TYPES, WEATHER_TYPE_LIST } from '../data/weather';
+import { zoneWeather, zoneForecast, eventStatus, cyclonePosition, cycloneTrack, assessImpact, eventLabel, eventConfidence } from '../engine/weather';
+import { tickDate } from '../utils/format';
 
 const GEO = feature(world, world.objects.countries);
 // Drop Antarctica and unwrap rings that cross the antimeridian (Russia, Fiji) so
@@ -36,13 +39,14 @@ export default function MapView() {
   const m = useMarket();
   const {
     sim, metric, sector, region, range, cursorIdx, windowStart, version, theme, palette,
-    selection, select, flyTo, activeAlerts,
+    selection, select, flyTo, activeAlerts, weatherOn, setWeatherOn, N,
   } = m;
   const elRef = useRef(null);
   const mapRef = useRef(null);
   const geoRef = useRef(null);
   const cityLayerRef = useRef(null);
   const pulseLayerRef = useRef(null);
+  const wxLayerRef = useRef(null);
   const cityMarkers = useRef({});
   const live = useRef({});
   const cardRef = useRef(null);
@@ -117,6 +121,9 @@ export default function MapView() {
       },
     }).addTo(map);
 
+    map.createPane('weather');
+    map.getPane('weather').style.zIndex = 420; // above countries, below markers
+    wxLayerRef.current = L.layerGroup().addTo(map);
     pulseLayerRef.current = L.layerGroup().addTo(map);
     cityLayerRef.current = L.layerGroup().addTo(map);
 
@@ -163,7 +170,7 @@ export default function MapView() {
       const fill = tracked ? heatColor(values[iso], scale, colorOpts) : (theme === 'dark' ? '#16213a' : '#d5dbe5');
       layer.setStyle({
         fillColor: fill,
-        fillOpacity: tracked ? (inRegion ? 0.88 : 0.18) : (theme === 'dark' ? 0.55 : 0.6),
+        fillOpacity: tracked ? (inRegion ? (weatherOn ? 0.62 : 0.88) : 0.18) : (theme === 'dark' ? 0.55 : 0.6),
         color: border,
         weight: 0.6,
       });
@@ -176,7 +183,7 @@ export default function MapView() {
         if (iso === selIso) layer.bringToFront();
       }
     });
-  }, [values, scale, theme, palette, region, alertByIso, selection]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [values, scale, theme, palette, region, alertByIso, selection, weatherOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- city pins + fast-move pulses ----
   useEffect(() => {
@@ -222,6 +229,88 @@ export default function MapView() {
     map.flyToBounds(L.latLngBounds(pts).pad(0.35), { duration: 0.8, maxZoom: 4.5 });
   }, [region]);
 
+  // ---- weather layer: zone conditions + severe-weather overlays at the slider's day ----
+  useEffect(() => {
+    const layer = wxLayerRef.current;
+    layer.clearLayers();
+    if (!weatherOn) return;
+    const T = sim.tick - (N - 1 - cursorIdx);
+    const fmt = (t) => tickDate(t, sim.tick);
+    const known = sim.weatherLog.filter((e) => e.tAnn <= T);
+    const selId = selection?.type === 'weather' ? selection.id : null;
+    const openEvent = (ev) => live.current.select({ type: 'weather', id: ev.id }, { fly: false });
+
+    const eventTip = (ev) => {
+      const imp = assessImpact(ev);
+      const st = eventStatus(ev, T);
+      const top = imp.items.slice(0, 3).map((i) => `${i.label} ${i.dir > 0 ? '↑' : '↓'} ${i.pct[0]}–${i.pct[1]}${i.kind === 'price' ? ' pp' : '%'}`).join('<br/>');
+      return `<div style="min-width:200px">
+        <div style="font-weight:600;font-size:13px">${WEATHER_TYPES[ev.type].icon} ${eventLabel(ev)} · ${ZONE_BY_ID[ev.zone].name}</div>
+        <div style="opacity:.7;font-size:11px;margin:2px 0 6px">${st === 'active' ? 'Under way' : `Forecast · ${Math.round(eventConfidence(ev, T) * 100)}% confidence`} · ${fmt(ev.tStart)}–${fmt(ev.tEnd)}</div>
+        <div style="font-size:11px;line-height:1.5">${top}</div>
+        <div style="margin-top:6px;font-size:11px;font-weight:600;color:${imp.color}">${imp.score} impact</div>
+        <div style="margin-top:4px;font-size:10px;opacity:.55">Click for the full impact card</div></div>`;
+    };
+
+    // Severe-weather overlays
+    sim.weatherLog.forEach((ev) => {
+      const st = eventStatus(ev, T);
+      if (st !== 'forecast' && st !== 'active') return;
+      const zone = ZONE_BY_ID[ev.zone];
+      const def = WEATHER_TYPES[ev.type];
+      const sel = ev.id === selId ? ' wx-selected' : '';
+      if (ev.type === 'cyclone') {
+        const track = cycloneTrack(ev);
+        const nowPos = cyclonePosition(ev, T);
+        const split = Math.max(1, Math.round((T - ev.tAnn) * 4) + 1);
+        L.polyline(track.slice(0, split), { pane: 'weather', color: def.color, weight: 3, opacity: 0.9, className: `wx-track-past${sel}`, interactive: false }).addTo(layer);
+        L.polyline(track.slice(split - 1), { pane: 'weather', color: def.color, weight: 2, opacity: 0.85, dashArray: '6 6', className: 'wx-track', interactive: false }).addTo(layer);
+        for (let d = 1; T + d <= ev.tEnd; d += 1) {
+          L.circle(cyclonePosition(ev, T + d), { pane: 'weather', radius: (70 + 55 * d) * 1000, color: def.color, weight: 1, opacity: 0.35, fillOpacity: 0.06, interactive: false }).addTo(layer);
+        }
+        const size = Math.round(26 + 22 * ev.intensity);
+        L.marker(nowPos, {
+          pane: 'weather',
+          icon: L.divIcon({ className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2], html: `<div class="wx-cyclone${sel}" style="font-size:${size}px;line-height:1">🌀</div>` }),
+        }).bindTooltip(eventTip(ev), { className: 'gmp-tip', direction: 'top', offset: [0, -size / 2] }).on('click', () => openEvent(ev)).addTo(layer);
+        return;
+      }
+      const radius = zone.radiusKm * 1000 * (0.75 + 0.5 * ev.intensity);
+      L.circle([zone.lat, zone.lng], {
+        pane: 'weather',
+        radius,
+        color: def.color,
+        weight: st === 'active' ? 2 : 1.5,
+        dashArray: st === 'active' ? null : '5 6',
+        fillColor: def.color,
+        fillOpacity: st === 'active' ? 0.3 : 0.08,
+        className: `wx-area wx-${ev.type} wx-${st}${sel}`,
+      }).bindTooltip(eventTip(ev), { className: 'gmp-tip', sticky: true }).on('click', () => openEvent(ev)).addTo(layer);
+    });
+
+    // Current conditions for every zone (major ones always; the rest when zoomed in)
+    WEATHER_ZONES.forEach((zone) => {
+      const w = zoneWeather(zone, T, known);
+      const ev = w.eventId ? known.find((e) => e.id === w.eventId) : known.find((e) => e.zone === zone.id && eventStatus(e, T) === 'forecast');
+      const fc = zoneForecast(zone, T, sim.weatherLog, 7);
+      const strip = fc.slice(1).map((d) => `<div style="text-align:center;min-width:26px"><div style="font-size:9px;opacity:.6">${tickDate(d.tick, sim.tick, 'weekday')}</div><div>${d.icon}</div><div style="font-size:10px">${d.tMax}°</div></div>`).join('');
+      const tip = `<div style="min-width:230px">
+        <div style="font-weight:600;font-size:13px">${w.icon} ${zone.name}</div>
+        <div style="opacity:.7;font-size:11px;margin-bottom:6px">${w.condition} · ${w.tMax}° / ${w.tMin}° · rain ${w.rain} mm${w.snow ? ` · snow ${w.snow} cm` : ''} · wind ${w.wind} km/h</div>
+        ${ev ? `<div style="font-size:11px;margin-bottom:6px;color:${assessImpact(ev).color}">● ${eventLabel(ev)} ${eventStatus(ev, T) === 'active' ? 'under way' : `from ${fmt(ev.tStart)}`}</div>` : ''}
+        <div style="font-size:10px;opacity:.6;margin-bottom:2px">7-day forecast</div>
+        <div style="display:flex;gap:4px">${strip}</div></div>`;
+      const cls = `wx-chip ${ev ? 'wx-chip-event' : 'minor'}`;
+      L.marker([zone.lat, zone.lng], {
+        pane: 'weather',
+        keyboard: false,
+        icon: L.divIcon({ className: '', iconSize: [0, 0], html: `<div class="${cls}">${w.icon}<b>${w.tMax}°</b></div>` }),
+      }).bindTooltip(tip, { className: 'gmp-tip', direction: 'top', offset: [0, -14] })
+        .on('click', () => { if (ev) openEvent(ev); })
+        .addTo(layer);
+    });
+  }, [weatherOn, cursorIdx, version, selection, sim, N]);
+
   // ---- fly to selection from search / lists ----
   useEffect(() => {
     if (!flyTo) return;
@@ -232,6 +321,10 @@ export default function MapView() {
     } else if (flyTo.type === 'city') {
       const c = CITIES.find((x) => x.id === flyTo.id);
       map.flyTo([c.lat, c.lng], 6, { duration: 0.9 });
+    } else if (flyTo.type === 'weather') {
+      const ev = sim.weatherLog.find((e) => e.id === flyTo.id);
+      const zone = ev && ZONE_BY_ID[ev.zone];
+      if (zone) map.flyTo([zone.lat, zone.lng], ev.type === 'cyclone' ? 4.5 : 5, { duration: 0.9 });
     }
   }, [flyTo]);
 
@@ -248,15 +341,27 @@ export default function MapView() {
     <Card
       ref={cardRef}
       title="Live market map"
-      subtitle={`${legendTitle} · ${m.isLive ? 'live' : 'replay'} · click any country or city`}
+      subtitle={`${legendTitle}${weatherOn ? ' + weather' : ''} · ${m.isLive ? 'live' : 'replay'} · click any country, city or storm`}
       icon={MapIcon}
       exportName={`map-${metric}`}
       exportRows={exportRows}
       bodyClass="p-0"
       actions={(
+        <>
+        <button
+          type="button"
+          data-no-export="true"
+          onClick={() => setWeatherOn((v) => !v)}
+          aria-pressed={weatherOn}
+          title="Show weather: current conditions, 7-day forecasts and severe-weather overlays"
+          className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-colors ${weatherOn ? 'border-accent/60 bg-accent/15 text-fg' : 'border-line bg-raised text-muted hover:text-fg'}`}
+        >
+          <CloudSun size={13} className={weatherOn ? 'text-accent' : ''} /> Weather
+        </button>
         <button type="button" className="icon-btn h-7 w-7" title="Reset view" aria-label="Reset map view" data-no-export="true" onClick={() => mapRef.current.flyTo([22, 15], 2, { duration: 0.6 })}>
           <Maximize2 size={13} />
         </button>
+        </>
       )}
     >
       <div className="relative">
@@ -278,6 +383,14 @@ export default function MapView() {
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full ring-2 ring-down/60" style={{ background: STATUS.down }} /> fast drop</span>
             <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm border-2 border-down" /> alert</span>
           </div>
+          {weatherOn && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line/70 pt-1.5 text-[10px] text-muted">
+              {WEATHER_TYPE_LIST.map((t) => (
+                <span key={t.id} className="flex items-center gap-1"><span aria-hidden>{t.icon}</span>{t.label}</span>
+              ))}
+              <span className="w-full text-faint">Dashed outline = forecast · filled = under way</span>
+            </div>
+          )}
         </div>
       </div>
       <TimeSlider />

@@ -16,7 +16,7 @@
  *   POST /api/test         { endpoint }  → sends a test push to that device
  */
 import { DurableObject } from 'cloudflare:workers';
-import { MarketSimulator, WARMUP, HISTORY_DAYS, wallTick, tickStartMs, TICK_MS, EPOCH } from '../../src/engine/simulator.js';
+import { MarketSimulator, WARMUP, HISTORY_DAYS, wallTick, tickStartMs, TICK_MS, EPOCH, CHECKPOINT_VERSION } from '../../src/engine/simulator.js';
 import { AlertEngine, SEVERITY, CUSTOM_METRIC_BY_ID, fmtChange } from '../../src/engine/alertEngine.js';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
 import { sendPush, b64urlEncode } from './webpush.js';
@@ -140,6 +140,11 @@ export class Market extends DurableObject {
     if (this.sim) return;
     const rows = this.sql.exec('SELECT data FROM checkpoints ORDER BY tick DESC LIMIT ?', ALERT_HISTORY)
       .toArray().reverse().map((r) => JSON.parse(r.data));
+    if (rows.length && rows[rows.length - 1].v !== CHECKPOINT_VERSION) {
+      // Simulation rules changed (e.g. weather added): start a fresh market history.
+      this.sql.exec('DELETE FROM checkpoints');
+      rows.length = 0;
+    }
     if (!rows.length) {
       // First boot: fresh conditions one warm-up period ago; alarms catch up to now in small steps.
       const start = wallTick() - WARMUP;
@@ -382,7 +387,7 @@ function buildPayloads(list, prefs) {
       urgency: urgencyOf(a),
       payload: {
         title: `${sev.emoji} ${sev.label}: ${meta ? `${flagEmoji(meta.iso2)} ` : ''}${a.location}`,
-        body: `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
+        body: a.weather ? a.message : `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
         tag: a.key,
         iso3: a.iso3,
         severity: a.severity,
