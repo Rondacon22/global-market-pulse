@@ -89,7 +89,7 @@ function templates(ev, zone) {
         cropItems(2, 6, `Flooded fields damage ${cropName(crops)} crops.`);
         add({ kind: 'sector', id: 'agriculture', dir: -1, pct: r(4, 10), phrase: 'agriculture losses', why: 'Standing water destroys crops and livestock.' });
       }
-      add({ kind: 'sector', id: 'fmcg', dir: -1, pct: r(1, 4), label: 'FMCG prices ↑', phrase: 'rising FMCG prices', why: 'Disrupted supply raises prices of everyday goods.' });
+      add({ kind: 'sector', id: 'fmcg', dir: -1, pct: r(1, 4), label: 'FMCG margins', phrase: 'rising FMCG prices', why: 'Disrupted supply pushes up prices of everyday goods and squeezes FMCG margins.' });
       add({ kind: 'logistics', id: 'roads', dir: 1, pct: r(2, 6), label: 'Logistics delays', phrase: 'logistics delays', why: 'Cut roads and rail lines delay deliveries.' });
       add({ kind: 'sector', id: 'realestate', dir: -1, pct: r(1, 3), label: 'Property damage', phrase: 'property damage', why: 'Homes and warehouses face repair costs.' });
       add({ kind: 'sector', id: 'finance', dir: -1, pct: r(1, 2), label: 'Insurance claims', phrase: 'insurance claims', why: 'Insurers and lenders absorb flood losses.' });
@@ -376,7 +376,7 @@ export function explainEvent(ev, tick, fmtDate) {
       : `is forecast for ${zone.name} from ${fmtDate(ev.tStart)} to ${fmtDate(ev.tEnd)} (${conf}% confidence)`;
   const word = intensityWord(ev.intensity);
   const lead = `${/^[AEIOU]/.test(word) ? 'An' : 'A'} ${word.toLowerCase()} ${label.toLowerCase()} ${when}.`;
-  const why = imp.items.slice(0, 3).map((i) => i.why).join(' ');
+  const why = [...new Set(imp.items.map((i) => i.why))].slice(0, 3).join(' ');
   return `${lead} ${why}`;
 }
 
