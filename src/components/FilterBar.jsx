@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight, CloudLightning } from 'lucide-react';
+import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight, CloudLightning, Truck } from 'lucide-react';
 import { notifyStatus } from './PhoneAlerts';
 import { useMarket } from '../store/MarketContext';
 import { METRIC_LIST, RANGES } from '../engine/metrics';
 import { REGIONS, COUNTRIES } from '../data/countries';
 import { SECTORS } from '../data/sectors';
 import { SHOCK_TYPES } from '../engine/simulator';
-import { WEATHER_SCENARIOS } from '../data/weather';
+import { WEATHER_SCENARIOS, WEATHER_TYPE_LIST } from '../data/weather';
+import { ROUTE_SCENARIOS, MODES } from '../data/logistics';
 import { Segmented } from './ui';
 
 const METRIC_ICONS = { growth: TrendingUp, spending: ShoppingBag, stock: LineChart, inflation: Flame, demand: Gauge };
@@ -21,8 +22,9 @@ function Section({ title, children }) {
 }
 
 function ShockLab() {
-  const { injectShock, injectWeather } = useMarket();
+  const { injectShock, injectWeather, injectDisruption } = useMarket();
   const [wx, setWx] = useState('karachi-cyclone');
+  const [dz, setDz] = useState('hormuz');
   const [type, setType] = useState('crash');
   const [iso, setIso] = useState('PAK');
   return (
@@ -44,6 +46,13 @@ function ShockLab() {
         </select>
         <button type="button" className="btn w-full text-xs" onClick={() => injectWeather(wx)}>
           <CloudLightning size={13} className="text-accent" /> Simulate weather
+        </button>
+        <div className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-faint">Logistics disruption</div>
+        <select className="input py-1.5 text-xs" value={dz} onChange={(e) => setDz(e.target.value)} aria-label="Logistics disruption">
+          {ROUTE_SCENARIOS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+        <button type="button" className="btn w-full text-xs" onClick={() => injectDisruption(dz)}>
+          <Truck size={13} className="text-down" /> Simulate disruption
         </button>
       </div>
     </Section>
@@ -73,7 +82,7 @@ function PhoneAlertsShortcut({ onClose }) {
 }
 
 export default function FilterBar({ open, onClose }) {
-  const { metric, setMetric, region, setRegion, sector, setSector, rangeId, setRange, palette, setPalette } = useMarket();
+  const { metric, setMetric, region, setRegion, sector, setSector, rangeId, setRange, palette, setPalette, weatherType, setWeatherType, transportMode, setTransportMode, riskLevel, setRiskLevel } = useMarket();
 
   const body = (
     <div className="flex h-full flex-col overflow-y-auto scroll-thin">
@@ -118,6 +127,31 @@ export default function FilterBar({ open, onClose }) {
           ))}
         </div>
         <p className="mt-2 text-[11px] text-muted">Applies to <b>Market growth</b> and <b>Sector demand</b> on the map.</p>
+      </Section>
+      <Section title="Weather event type">
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={`chip ${weatherType === 'all' ? 'chip-on' : ''}`} onClick={() => setWeatherType('all')}>All</button>
+          {WEATHER_TYPE_LIST.map((t) => (
+            <button key={t.id} type="button" className={`chip ${weatherType === t.id ? 'chip-on' : ''}`} onClick={() => setWeatherType(t.id)}><span aria-hidden>{t.icon}</span>{t.label}</button>
+          ))}
+        </div>
+      </Section>
+      <Section title="Transport mode">
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={`chip ${transportMode === 'all' ? 'chip-on' : ''}`} onClick={() => setTransportMode('all')}>All modes</button>
+          {MODES.map((m) => (
+            <button key={m.id} type="button" className={`chip ${transportMode === m.id ? 'chip-on' : ''}`} onClick={() => setTransportMode(m.id)}><span aria-hidden>{m.icon}</span>{m.label}</button>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-muted">Filters avoid zones on the maps.</p>
+      </Section>
+      <Section title="Route risk level">
+        <Segmented
+          options={[{ id: 'watch', label: 'All' }, { id: 'warning', label: '🟠 Warning +' }, { id: 'critical', label: '🔴 Critical' }]}
+          value={riskLevel}
+          onChange={setRiskLevel}
+          className="w-full [&>button]:flex-1"
+        />
       </Section>
       <Section title="Map colours">
         <Segmented

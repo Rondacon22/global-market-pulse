@@ -19,6 +19,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { MarketSimulator, WARMUP, HISTORY_DAYS, wallTick, tickStartMs, TICK_MS, EPOCH, CHECKPOINT_VERSION } from '../../src/engine/simulator.js';
 import { AlertEngine, SEVERITY, CUSTOM_METRIC_BY_ID, fmtChange } from '../../src/engine/alertEngine.js';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
+import { NODE_BY_ID, MODE_BY_ID } from '../../src/data/logistics.js';
 import { sendPush, b64urlEncode } from './webpush.js';
 
 const KEEP_CHECKPOINTS = WARMUP + 60; // enough for any browser to rebuild a full year
@@ -194,6 +195,11 @@ export class Market extends DurableObject {
     const idx = sim.length - 1;
     const t = tickStartMs(sim.tick);
     const subs = this.sql.exec('SELECT endpoint, data FROM subs').toArray();
+    // Re-plan saved routes only when conditions change (or every 6 minutes) to keep CPU low.
+    const sig = `${sim.weatherSeq}:${sim.disruptionSeq}`;
+    const checkRoutes = sig !== this.routeSig || sim.tick % 6 === 0;
+    this.routeSig = sig;
+    let routeBudget = 6; // saved-route checks per minute; the rest wait for the next round
     subs.forEach(({ endpoint, data }) => {
       const sub = JSON.parse(data);
       const p = sub.prefs;
@@ -207,6 +213,17 @@ export class Market extends DurableObject {
         const cs = Object.fromEntries(eng.customState);
         if (JSON.stringify(cs) !== JSON.stringify(sub.cs || {})) {
           sub.cs = cs;
+          this.sql.exec('UPDATE subs SET data = ? WHERE endpoint = ?', JSON.stringify(sub), endpoint);
+        }
+      }
+      if (checkRoutes && sub.routes?.length && routeBudget > 0) {
+        routeBudget -= sub.routes.length;
+        const eng = new AlertEngine();
+        eng.routeState = new Map(Object.entries(sub.rs || {}));
+        list.push(...eng.evaluateRoutes(sim, t, sub.routes));
+        const rs = Object.fromEntries(eng.routeState);
+        if (JSON.stringify(rs) !== JSON.stringify(sub.rs || {})) {
+          sub.rs = rs;
           this.sql.exec('UPDATE subs SET data = ? WHERE endpoint = ?', JSON.stringify(sub), endpoint);
         }
       }
@@ -283,7 +300,11 @@ export class Market extends DurableObject {
       const prev = existing ? JSON.parse(existing.data) : null;
       if (prev?.cs) eng.customState = new Map(Object.entries(prev.cs));
       eng.evaluateCustom(this.sim, this.sim.length - 1, clean.rules, Date.now());
-      const sub = { ...clean, cs: Object.fromEntries(eng.customState), lastTest: prev?.lastTest || 0 };
+      // Keep existing saved-route state; new routes start from their current best path (no alert).
+      const keepRs = Object.fromEntries(Object.entries(prev?.rs || {}).filter(([id]) => clean.routes.some((r) => r.id === id)));
+      eng.routeState = new Map(Object.entries(keepRs));
+      eng.evaluateRoutes(this.sim, Date.now(), clean.routes.filter((r) => !keepRs[r.id]));
+      const sub = { ...clean, cs: Object.fromEntries(eng.customState), rs: Object.fromEntries(eng.routeState), lastTest: prev?.lastTest || 0 };
       this.sql.exec('INSERT OR REPLACE INTO subs (endpoint, data, updated) VALUES (?, ?, ?)', clean.subscription.endpoint, JSON.stringify(sub), Date.now());
       return json({ ok: true });
     }
@@ -354,7 +375,10 @@ export class Market extends DurableObject {
         severity: SEVERITY[r.severity] ? r.severity : 'warning',
         enabled: true,
       }));
-    return { subscription: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, prefs, watchlist, rules };
+    const routes = (Array.isArray(body.routes) ? body.routes : []).slice(0, 5).filter((r) => r
+      && typeof r.id === 'string' && r.id.length <= 40 && NODE_BY_ID[r.from] && NODE_BY_ID[r.to] && r.from !== r.to && MODE_BY_ID[r.mode])
+      .map(({ id, from, to, mode }) => ({ id, from, to, mode }));
+    return { subscription: { endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } }, prefs, watchlist, rules, routes };
   }
 }
 
@@ -373,7 +397,8 @@ function buildPayloads(list, prefs) {
         title: `${SEVERITY[top.severity].emoji} ${sorted.length} new market alerts`,
         body: `${places.slice(0, 4).join(', ')}${places.length > 4 ? ` +${places.length - 4} more` : ''}. Top: ${top.location} ${top.metric} ${fmtChange(top.change, top.unit)}.`,
         tag: 'gmp-summary',
-        iso3: top.iso3,
+        iso3: top.category === 'route' ? undefined : top.iso3,
+        tab: top.category === 'route' ? 'routes' : 'alerts',
         severity: top.severity,
         vibrate: prefs.vibrate,
         time: top.time,
@@ -383,13 +408,15 @@ function buildPayloads(list, prefs) {
   return sorted.map((a) => {
     const meta = COUNTRY_BY_ISO3[a.iso3];
     const sev = SEVERITY[a.severity];
+    const flag = a.flag || (meta ? flagEmoji(meta.iso2) : '');
     return {
       urgency: urgencyOf(a),
       payload: {
-        title: `${sev.emoji} ${sev.label}: ${meta ? `${flagEmoji(meta.iso2)} ` : ''}${a.location}`,
-        body: a.weather ? a.message : `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
+        title: `${sev.emoji} ${sev.label}: ${flag ? `${flag} ` : ''}${a.location}`,
+        body: a.weather || a.category === 'route' ? a.message : `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
         tag: a.key,
-        iso3: a.iso3,
+        iso3: a.category === 'route' ? undefined : a.iso3,
+        tab: a.category === 'route' ? 'routes' : undefined,
         severity: a.severity,
         vibrate: prefs.vibrate,
         time: a.time,

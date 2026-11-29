@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
-import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
 import { fmtChange } from '../engine/alertEngine';
 import { SeverityBadge } from './ui';
+import { alertFlag, CategoryBadge } from './AlertPanel';
 
 function AutoDismiss({ id, onDismiss }) {
   useEffect(() => {
@@ -14,7 +14,7 @@ function AutoDismiss({ id, onDismiss }) {
 }
 
 export default function Toasts() {
-  const { toasts, dismissToast, select, setTab } = useMarket();
+  const { toasts, dismissToast, openAlert } = useMarket();
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-[1500] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
       {toasts.map((t) => {
@@ -26,14 +26,15 @@ export default function Toasts() {
               <button
                 type="button"
                 className="min-w-0 flex-1 text-left"
-                onClick={() => { setTab('overview'); select(t.eventId ? { type: 'weather', id: t.eventId } : { type: 'country', id: t.iso3 }); dismissToast(t.toastId); }}
+                onClick={() => { openAlert(t); dismissToast(t.toastId); }}
               >
                 <div className="flex items-center gap-2">
                   <SeverityBadge severity={t.severity} />
-                  <span className="truncate text-sm font-semibold text-fg">{flagEmoji(COUNTRY_BY_ISO3[t.iso3].iso2)} {t.location}</span>
+                  <span className="truncate text-sm font-semibold text-fg">{alertFlag(t)} {t.location}</span>
                 </div>
-                <div className="mt-1 text-xs text-fg">
-                  {t.metric} <b className="num">{fmtChange(t.change, t.unit)}</b>{t.window !== 'now' && <span className="text-faint"> in {t.window}</span>}
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-fg">
+                  <CategoryBadge a={t} />
+                  {t.category !== 'route' && <span>{t.metric} <b className="num">{fmtChange(t.change, t.unit)}</b>{t.window !== 'now' && <span className="text-faint"> in {t.window}</span>}</span>}
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-xs text-muted">{t.message}</p>
               </button>

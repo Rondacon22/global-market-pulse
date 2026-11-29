@@ -21,10 +21,9 @@ function useViewTick() {
 /* --------------------------- event list --------------------------- */
 
 function EventsBoard() {
-  const { sim, region, select, version } = useMarket();
+  const { sim, region, select, version, weatherType: type, setWeatherType: setType } = useMarket();
   const T = useViewTick();
   const [view, setView] = useState('upcoming');
-  const [type, setType] = useState('all');
   const [minScore, setMinScore] = useState('Low');
 
   const events = useMemo(() => sim.weatherLog

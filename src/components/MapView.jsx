@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { feature } from 'topojson-client';
-import world from 'world-atlas/countries-110m.json';
-import { Map as MapIcon, Maximize2, CloudSun } from 'lucide-react';
+import { GEO } from '../data/geo';
+import { Map as MapIcon, Maximize2, CloudSun, Truck } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_NUMERIC, COUNTRY_BY_ISO3, COUNTRIES, flagEmoji } from '../data/countries';
 import { CITIES } from '../data/cities';
@@ -15,19 +14,9 @@ import TimeSlider from './TimeSlider';
 import { WEATHER_ZONES, ZONE_BY_ID, WEATHER_TYPES, WEATHER_TYPE_LIST } from '../data/weather';
 import { zoneWeather, zoneForecast, eventStatus, cyclonePosition, cycloneTrack, assessImpact, eventLabel, eventConfidence } from '../engine/weather';
 import { tickDate } from '../utils/format';
+import { avoidZones } from '../engine/disruptions';
+import { drawAvoidZones } from './mapLayers';
 
-const GEO = feature(world, world.objects.countries);
-// Drop Antarctica and unwrap rings that cross the antimeridian (Russia, Fiji) so
-// Leaflet doesn't draw stripes across the whole map.
-GEO.features = GEO.features.filter((f) => f.id !== '010');
-GEO.features.forEach((f) => {
-  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-  polys.forEach((poly) => poly.forEach((ring) => {
-    let crosses = false;
-    for (let i = 1; i < ring.length; i += 1) if (Math.abs(ring[i][0] - ring[i - 1][0]) > 180) crosses = true;
-    if (crosses) ring.forEach((pt) => { if (pt[0] < 0) pt[0] += 360; });
-  }));
-});
 const BIG = new Set(['RUS', 'USA', 'CAN', 'CHN', 'BRA', 'AUS']);
 const SMALL = new Set(['SGP', 'QAT', 'ISR', 'ARE', 'CHE', 'NLD', 'LKA']);
 
@@ -40,6 +29,7 @@ export default function MapView() {
   const {
     sim, metric, sector, region, range, cursorIdx, windowStart, version, theme, palette,
     selection, select, flyTo, activeAlerts, weatherOn, setWeatherOn, N,
+    avoidOn, setAvoidOn, weatherType, transportMode, riskLevel, setTab,
   } = m;
   const elRef = useRef(null);
   const mapRef = useRef(null);
@@ -47,6 +37,7 @@ export default function MapView() {
   const cityLayerRef = useRef(null);
   const pulseLayerRef = useRef(null);
   const wxLayerRef = useRef(null);
+  const azLayerRef = useRef(null);
   const cityMarkers = useRef({});
   const live = useRef({});
   const cardRef = useRef(null);
@@ -123,6 +114,9 @@ export default function MapView() {
 
     map.createPane('weather');
     map.getPane('weather').style.zIndex = 420; // above countries, below markers
+    map.createPane('avoid');
+    map.getPane('avoid').style.zIndex = 415;
+    azLayerRef.current = L.layerGroup().addTo(map);
     wxLayerRef.current = L.layerGroup().addTo(map);
     pulseLayerRef.current = L.layerGroup().addTo(map);
     cityLayerRef.current = L.layerGroup().addTo(map);
@@ -256,6 +250,7 @@ export default function MapView() {
     sim.weatherLog.forEach((ev) => {
       const st = eventStatus(ev, T);
       if (st !== 'forecast' && st !== 'active') return;
+      if (weatherType !== 'all' && ev.type !== weatherType) return;
       const zone = ZONE_BY_ID[ev.zone];
       const def = WEATHER_TYPES[ev.type];
       const sel = ev.id === selId ? ' wx-selected' : '';
@@ -300,7 +295,7 @@ export default function MapView() {
         ${ev ? `<div style="font-size:11px;margin-bottom:6px;color:${assessImpact(ev).color}">● ${eventLabel(ev)} ${eventStatus(ev, T) === 'active' ? 'under way' : `from ${fmt(ev.tStart)}`}</div>` : ''}
         <div style="font-size:10px;opacity:.6;margin-bottom:2px">7-day forecast</div>
         <div style="display:flex;gap:4px">${strip}</div></div>`;
-      const cls = `wx-chip ${ev ? 'wx-chip-event' : 'minor'}`;
+      const cls = `wx-chip ${ev && (weatherType === 'all' || ev.type === weatherType) ? 'wx-chip-event' : 'minor'}`;
       L.marker([zone.lat, zone.lng], {
         pane: 'weather',
         keyboard: false,
@@ -309,7 +304,18 @@ export default function MapView() {
         .on('click', () => { if (ev) openEvent(ev); })
         .addTo(layer);
     });
-  }, [weatherOn, cursorIdx, version, selection, sim, N]);
+  }, [weatherOn, cursorIdx, version, selection, sim, N, weatherType]);
+
+  // ---- avoid zones (logistics) ----
+  useEffect(() => {
+    const layer = azLayerRef.current;
+    layer.clearLayers();
+    if (!avoidOn) return;
+    const T = sim.tick - (N - 1 - cursorIdx);
+    drawAvoidZones(layer, avoidZones(sim, T, { mode: transportMode, minLevel: riskLevel }), {
+      pane: 'avoid', fmtDate: (t) => tickDate(t, sim.tick), onClick: () => setTab('routes'),
+    });
+  }, [avoidOn, cursorIdx, version, sim, N, transportMode, riskLevel, setTab]);
 
   // ---- fly to selection from search / lists ----
   useEffect(() => {
@@ -358,6 +364,16 @@ export default function MapView() {
         >
           <CloudSun size={13} className={weatherOn ? 'text-accent' : ''} /> Weather
         </button>
+        <button
+          type="button"
+          data-no-export="true"
+          onClick={() => setAvoidOn((v) => !v)}
+          aria-pressed={avoidOn}
+          title="Show avoid zones: areas unsafe or slow for logistics"
+          className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-colors ${avoidOn ? 'border-accent/60 bg-accent/15 text-fg' : 'border-line bg-raised text-muted hover:text-fg'}`}
+        >
+          <Truck size={13} className={avoidOn ? 'text-accent' : ''} /> <span className="hidden sm:inline">Logistics</span>
+        </button>
         <button type="button" className="icon-btn h-7 w-7" title="Reset view" aria-label="Reset map view" data-no-export="true" onClick={() => mapRef.current.flyTo([22, 15], 2, { duration: 0.6 })}>
           <Maximize2 size={13} />
         </button>
@@ -383,6 +399,14 @@ export default function MapView() {
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full ring-2 ring-down/60" style={{ background: STATUS.down }} /> fast drop</span>
             <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-sm border-2 border-down" /> alert</span>
           </div>
+          {avoidOn && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line/70 pt-1.5 text-[10px] text-muted">
+              <span className="font-semibold text-fg">Avoid zones</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: '#eab308' }} />Watch</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: '#f97316' }} />Warning</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: '#ef4444' }} />Critical</span>
+            </div>
+          )}
           {weatherOn && (
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line/70 pt-1.5 text-[10px] text-muted">
               {WEATHER_TYPE_LIST.map((t) => (

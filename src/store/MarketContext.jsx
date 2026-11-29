@@ -8,6 +8,7 @@ import { chartTheme } from '../utils/colors';
 import { DEFAULT_NOTIFY_PREFS, filterForNotify, notifyAlerts, syncPushSubscription } from '../services/notifications';
 import { TICK_MS, tickStartMs } from '../engine/simulator';
 import { WEATHER_SCENARIOS } from '../data/weather';
+import { DEFAULT_SAVED_ROUTES, ROUTE_SCENARIOS } from '../data/logistics';
 
 const MarketContext = createContext(null);
 
@@ -44,6 +45,14 @@ export function MarketProvider({ children }) {
   });
   const [palette, setPalette] = useState(() => load('palette', 'standard'));
   const [weatherOn, setWeatherOn] = useState(() => load('weatherOn', true));
+  const [avoidOn, setAvoidOn] = useState(() => load('avoidOn', false));
+  const [weatherType, setWeatherType] = useState('all'); // filter: weather event type
+  const [transportMode, setTransportMode] = useState('all'); // filter: transport mode
+  const [riskLevel, setRiskLevel] = useState('watch'); // filter: minimum route risk level
+  const [savedRoutes, setSavedRoutes] = useState(() => load('savedRoutes', DEFAULT_SAVED_ROUTES));
+  const [plannerQuery, setPlannerQuery] = useState(() => load('plannerQuery', { from: 'khi', to: 'dxb', mode: 'sea' }));
+  const savedRoutesRef = useRef(savedRoutes);
+  savedRoutesRef.current = savedRoutes;
   const [selection, setSelection] = useState(null);
   const [watchlist, setWatchlist] = useState(() => load('watchlist', { countries: ['USA', 'PAK', 'IND'], sectors: ['technology'] }));
   const [rules, setRules] = useState(() => load('rules', DEFAULT_RULES));
@@ -79,6 +88,9 @@ export function MarketProvider({ children }) {
   useEffect(() => save('theme', theme), [theme]);
   useEffect(() => save('palette', palette), [palette]);
   useEffect(() => save('weatherOn', weatherOn), [weatherOn]);
+  useEffect(() => save('avoidOn', avoidOn), [avoidOn]);
+  useEffect(() => save('savedRoutes', savedRoutes), [savedRoutes]);
+  useEffect(() => save('plannerQuery', plannerQuery), [plannerQuery]);
   useEffect(() => save('watchlist', watchlist), [watchlist]);
   useEffect(() => save('rules', rules), [rules]);
   useEffect(() => save('notifyPrefs', notifyPrefs), [notifyPrefs]);
@@ -120,6 +132,8 @@ export function MarketProvider({ children }) {
       seeded.push(...engine.evaluate(sim, i, tickStartMs(sim.tick - (n - 1 - i))));
     }
     seeded.push(...engine.evaluateCustom(sim, n - 1, rulesRef.current, tickStartMs(sim.tick)));
+    engine.routeState.clear();
+    engine.evaluateRoutes(sim, Date.now(), savedRoutesRef.current); // records current best paths (no alerts)
     setAlerts([]);
     ingest(seeded, { toast: false });
     setUnread(Math.min(seeded.length, 9));
@@ -169,7 +183,7 @@ export function MarketProvider({ children }) {
       const h = window.location.hash.slice(1);
       if (!h) return;
       if (h.startsWith('country-')) open({ iso3: h.slice(8).toUpperCase() });
-      else if (h === 'alerts') open({ tab: 'alerts' });
+      else if (['alerts', 'routes', 'weather', 'sectors', 'demographics', 'compare'].includes(h)) open({ tab: h });
       try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* ignore */ }
     };
     fromHash();
@@ -192,6 +206,7 @@ export function MarketProvider({ children }) {
     const raised = [
       ...engine.evaluate(sim, sim.length - 1, now),
       ...engine.evaluateCustom(sim, sim.length - 1, rulesRef.current, now),
+      ...engine.evaluateRoutes(sim, now, savedRoutesRef.current),
     ];
     ingest(raised);
     setLastUpdated(now);
@@ -209,6 +224,7 @@ export function MarketProvider({ children }) {
       const t = tickStartMs(s.tick);
       raised.push(...engine.evaluate(s, s.length - 1, t), ...engine.evaluateCustom(s, s.length - 1, rulesRef.current, t));
     });
+    raised.push(...engine.evaluateRoutes(sim, Date.now(), savedRoutesRef.current));
     ingest(raised);
     setLastUpdated(Date.now());
     setVersion((v) => v + 1);
@@ -252,11 +268,12 @@ export function MarketProvider({ children }) {
         prefs: notifyPrefs,
         watchlist,
         rules,
+        routes: savedRoutes,
       });
       setPushState(result);
     }, 1200);
     return () => clearTimeout(id);
-  }, [notifyPrefs, watchlist, rules, syncStatus, service]);
+  }, [notifyPrefs, watchlist, rules, savedRoutes, syncStatus, service]);
 
   // Time-slider replay.
   useEffect(() => {
@@ -311,6 +328,48 @@ export function MarketProvider({ children }) {
     setFlyTo({ type: 'weather', id: ev.id, nonce: Date.now() });
   }, [localStep, sim]);
 
+  const SCENARIO_FOCUS = {
+    hormuz: { from: 'khi', to: 'dxb', mode: 'sea' },
+    redsea: { from: 'sha', to: 'rtm', mode: 'sea' },
+    'khi-strike': { from: 'lhe', to: 'dxb', mode: 'sea' },
+    'm2-closure': { from: 'lhe', to: 'isb', mode: 'road' },
+    torkham: { from: 'lhe', to: 'torkham', mode: 'road' },
+    'jebel-ali': { from: 'khi', to: 'dxb', mode: 'sea' },
+  };
+  const injectDisruption = useCallback((scenarioId) => {
+    if (!ROUTE_SCENARIOS.some((x) => x.id === scenarioId)) return;
+    sim.injectDisruption(scenarioId);
+    if (syncRef.current === 'synced') setSyncStatus('scenario');
+    setAvoidOn(true);
+    if (SCENARIO_FOCUS[scenarioId]) setPlannerQuery(SCENARIO_FOCUS[scenarioId]);
+    localStep();
+    setTab('routes');
+  }, [localStep, sim]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveRoute = useCallback((q) => {
+    setSavedRoutes((rs) => (rs.some((r) => r.from === q.from && r.to === q.to && r.mode === q.mode)
+      ? rs
+      : [...rs, { id: `sr-${Date.now().toString(36)}`, from: q.from, to: q.to, mode: q.mode }].slice(-10)));
+  }, []);
+  const removeRoute = useCallback((id) => setSavedRoutes((rs) => rs.filter((r) => r.id !== id)), []);
+
+  /** What tapping an alert opens: route → Routes tab, weather → event card, otherwise the country. */
+  const openAlert = useCallback((a) => {
+    if (a.routeId) {
+      const r = savedRoutesRef.current.find((x) => x.id === a.routeId);
+      if (r) setPlannerQuery({ from: r.from, to: r.to, mode: r.mode });
+      setTab('routes');
+      return;
+    }
+    if (a.category === 'route') { setAvoidOn(true); setTab('routes'); return; }
+    if (a.eventId && sim.weatherLog.some((e) => e.id === a.eventId)) { setTab('overview'); setSelection({ type: 'weather', id: a.eventId }); return; }
+    if (sim.countries[a.iso3]) {
+      setTab('overview');
+      setSelection({ type: 'country', id: a.iso3 });
+      setFlyTo({ type: 'country', id: a.iso3, nonce: Date.now() });
+    }
+  }, [sim]);
+
   const injectShock = useCallback((type, iso3) => {
     sim.injectShock(type, iso3);
     // A shock only changes this browser's copy, so leave the shared clock until "Back to live".
@@ -340,6 +399,8 @@ export function MarketProvider({ children }) {
     unread, markRead: () => setUnread(0),
     refreshMs, setRefreshMs, nextRefreshAt, livePaused, setLivePaused, refreshNow: doRefresh, lastUpdated,
     injectShock, injectWeather, weatherOn, setWeatherOn,
+    injectDisruption, avoidOn, setAvoidOn, weatherType, setWeatherType, transportMode, setTransportMode, riskLevel, setRiskLevel,
+    savedRoutes, saveRoute, removeRoute, plannerQuery, setPlannerQuery, openAlert,
     syncStatus, resync, pushState, tickMs: TICK_MS,
     tab, setTab,
     notifyPrefs, setNotifyPrefs,

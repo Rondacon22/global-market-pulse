@@ -106,7 +106,7 @@ export async function notifyAlerts(alerts, prefs) {
       renotify: true,
       requireInteraction: top.severity === 'critical',
       vibrate,
-      data: { iso3: top.iso3, tab: 'alerts' },
+      data: top.category === 'route' ? { tab: 'routes' } : { iso3: top.iso3, tab: 'alerts' },
     });
     return;
   }
@@ -114,15 +114,16 @@ export async function notifyAlerts(alerts, prefs) {
   for (const a of sorted) {
     const meta = COUNTRY_BY_ISO3[a.iso3];
     const sev = SEVERITY[a.severity];
+    const flag = a.flag || (meta ? flagEmoji(meta.iso2) : '');
     // eslint-disable-next-line no-await-in-loop
-    await show(`${sev.emoji} ${sev.label}: ${meta ? `${flagEmoji(meta.iso2)} ` : ''}${a.location}`, {
-      body: a.weather ? a.message : `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
+    await show(`${sev.emoji} ${sev.label}: ${flag ? `${flag} ` : ''}${a.location}`, {
+      body: a.weather || a.category === 'route' ? a.message : `${a.metric} ${fmtChange(a.change, a.unit)}${a.window !== 'now' ? ` in ${a.window}` : ''}. ${a.message}`,
       tag: a.key,
       renotify: true,
       requireInteraction: a.severity === 'critical',
       vibrate,
       timestamp: a.time,
-      data: { iso3: a.iso3 },
+      data: a.category === 'route' ? { tab: 'routes' } : { iso3: a.iso3 },
     });
   }
 }
@@ -175,7 +176,7 @@ async function rememberPushConfig(config) {
  * Returns 'active' | 'off' | 'error' | 'unavailable'. The reason for a failure is in `lastPushError`.
  */
 export let lastPushError = '';
-export async function syncPushSubscription({ server, vapidPublicKey, enabled, prefs, watchlist, rules }) {
+export async function syncPushSubscription({ server, vapidPublicKey, enabled, prefs, watchlist, rules, routes = [] }) {
   lastPushError = '';
   if (!server) { lastPushError = 'No alert server is configured.'; return 'unavailable'; }
   if (!pushSupported()) { lastPushError = 'This browser does not support push messages.'; return 'unavailable'; }
@@ -209,6 +210,7 @@ export async function syncPushSubscription({ server, vapidPublicKey, enabled, pr
       prefs: { minSeverity: prefs.minSeverity, watchedOnly: prefs.watchedOnly, custom: prefs.custom, vibrate: prefs.vibrate },
       watchlist: watchlist.countries,
       rules: rules.filter((r) => r.enabled).map(({ id, name, iso3, metric, op, threshold, severity }) => ({ id, name, iso3, metric, op, threshold, severity })),
+      routes: routes.slice(0, 5).map(({ id, from, to, mode }) => ({ id, from, to, mode })),
     };
     const res = await postJson(`${server}/api/subscribe`, { subscription: sub.toJSON(), ...settings });
     if (!res.ok) {

@@ -5,7 +5,7 @@ import { COUNTRIES, COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
 import { SECTORS } from '../data/sectors';
 import { ALERT_RULES, CUSTOM_METRICS, CUSTOM_METRIC_BY_ID, SEVERITY, fmtChange } from '../engine/alertEngine';
 import { Card, Empty, SeverityBadge } from './ui';
-import AlertPanel from './AlertPanel';
+import AlertPanel, { alertFlag, CategoryBadge } from './AlertPanel';
 import PhoneAlerts from './PhoneAlerts';
 
 function CustomAlertForm() {
@@ -117,10 +117,11 @@ function RulesList() {
 }
 
 function HistoryLog() {
-  const { alerts, clearAlerts, select, setTab } = useMarket();
+  const { alerts, clearAlerts, openAlert } = useMarket();
   const [q, setQ] = useState('');
   const [sev, setSev] = useState('all');
-  const rows = useMemo(() => alerts.filter((a) => (sev === 'all' || a.severity === sev) && (!q || `${a.location} ${a.metric}`.toLowerCase().includes(q.toLowerCase()))), [alerts, q, sev]);
+  const [cat, setCat] = useState('all');
+  const rows = useMemo(() => alerts.filter((a) => (sev === 'all' || a.severity === sev) && (cat === 'all' || a.category === cat) && (!q || `${a.location} ${a.metric}`.toLowerCase().includes(q.toLowerCase()))), [alerts, q, sev, cat]);
   return (
     <Card
       title="Alert history log"
@@ -136,6 +137,13 @@ function HistoryLog() {
           <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
           <input className="input py-1.5 pl-8 text-xs" placeholder="Filter by location or metric" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <select className="input w-auto py-1.5 text-xs" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category filter">
+          <option value="all">All categories</option>
+          <option value="market">Market</option>
+          <option value="weather">Weather impact</option>
+          <option value="route">Route disruption</option>
+          <option value="custom">Custom rules</option>
+        </select>
         <select className="input w-auto py-1.5 text-xs" value={sev} onChange={(e) => setSev(e.target.value)} aria-label="Severity filter">
           <option value="all">All severities</option>
           {Object.values(SEVERITY).map((s) => <option key={s.id} value={s.id}>{s.emoji} {s.label}</option>)}
@@ -155,11 +163,11 @@ function HistoryLog() {
           </thead>
           <tbody>
             {rows.map((a) => (
-              <tr key={a.id} className="cursor-pointer border-t border-line/50 hover:bg-raised" onClick={() => { setTab('overview'); select({ type: 'country', id: a.iso3 }); }}>
+              <tr key={a.id} className="cursor-pointer border-t border-line/50 hover:bg-raised" onClick={() => openAlert(a)}>
                 <td className="num whitespace-nowrap px-4 py-2 text-muted">{new Date(a.time).toLocaleTimeString()}</td>
                 <td className="px-2 py-2"><SeverityBadge severity={a.severity} /></td>
-                <td className="whitespace-nowrap px-2 py-2 font-medium text-fg">{flagEmoji(COUNTRY_BY_ISO3[a.iso3].iso2)} {a.location}</td>
-                <td className="whitespace-nowrap px-2 py-2 text-muted">{a.metric}{a.custom && ' (custom)'}</td>
+                <td className="whitespace-nowrap px-2 py-2 font-medium text-fg">{alertFlag(a)} {a.location}</td>
+                <td className="px-2 py-2 text-muted"><div>{a.metric}</div><CategoryBadge a={a} /></td>
                 <td className="num whitespace-nowrap px-2 py-2 text-right font-semibold text-fg">{fmtChange(a.change, a.unit)}</td>
                 <td className="px-4 py-2 text-muted">{a.message}</td>
               </tr>
@@ -190,6 +198,13 @@ function Thresholds() {
                 ))}
               </tr>
             ))}
+            <tr className="border-t border-line/50">
+              <td className="px-4 py-2 font-medium text-fg">Route disruption (severity)</td>
+              <td className="px-2 py-2 text-muted">now</td>
+              <td className="px-2 py-2 text-muted">0.45</td>
+              <td className="px-2 py-2 text-muted">0.5</td>
+              <td className="px-4 py-2 text-muted">0.75</td>
+            </tr>
             <tr className="border-t border-line/50">
               <td className="px-4 py-2 font-medium text-fg">Weather event impact</td>
               <td className="px-2 py-2 text-muted">forecast</td>

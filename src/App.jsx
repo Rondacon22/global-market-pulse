@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Map as MapIcon, Layers, Users, GitCompare, BellRing, Database, CloudSun } from 'lucide-react';
+import { Map as MapIcon, Layers, Users, GitCompare, BellRing, Database, CloudSun, Route as RouteIcon } from 'lucide-react';
 import { MarketProvider, useMarket } from './store/MarketContext';
 import Header from './components/Header';
 import FilterBar from './components/FilterBar';
@@ -13,12 +13,14 @@ import ComparisonTool from './components/ComparisonTool';
 import DetailPanel from './components/DetailPanel';
 import Toasts from './components/Toasts';
 import WeatherPanel from './components/WeatherPanel';
+import RoutePlanner from './components/RoutePlanner';
 import { WeatherEventPanel } from './components/WeatherEvent';
 import { DATA_CONFIG } from './services/config';
 
 const TABS = [
   { id: 'overview', label: 'Live map', icon: MapIcon },
   { id: 'weather', label: 'Weather', icon: CloudSun },
+  { id: 'routes', label: 'Routes', icon: RouteIcon },
   { id: 'sectors', label: 'Sectors & trends', icon: Layers },
   { id: 'demographics', label: 'Demographics', icon: Users },
   { id: 'compare', label: 'Compare', icon: GitCompare },
@@ -80,6 +82,7 @@ function Shell() {
           <div key={tab} className="animate-fadeUp">
             {tab === 'overview' && <Overview />}
             {tab === 'weather' && <WeatherPanel />}
+            {tab === 'routes' && <RoutePlanner />}
             {tab === 'sectors' && <SectorDashboard />}
             {tab === 'demographics' && <DemographicsPanel />}
             {tab === 'compare' && <ComparisonTool />}
@@ -91,7 +94,7 @@ function Shell() {
               Data source: <b className="text-muted">{DATA_CONFIG.source === 'hybrid' ? 'World Bank + IMF reference data, simulated markets' : 'Simulated (realistic synthetic data)'}</b>
               · each refresh = one trading session
             </span>
-            <span>Adapters ready for World Bank, IMF, Alpha Vantage, Finnhub, News API, OpenWeatherMap, Tomorrow.io &amp; NOAA · not investment advice</span>
+            <span>Adapters ready for World Bank, IMF, Alpha Vantage, Finnhub, News API, OpenWeatherMap, Tomorrow.io, NOAA, Google Maps, Mapbox, MarineTraffic &amp; FlightAware · not investment advice</span>
           </footer>
         </main>
       </div>

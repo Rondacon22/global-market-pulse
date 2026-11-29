@@ -146,3 +146,19 @@ input[type='range'].slider::-moz-range-thumb { width: 12px; height: 12px; border
 .wx-cyclone { animation: wxSpin 2.4s linear infinite; filter: drop-shadow(0 0 6px rgba(239,68,68,.7)); cursor: pointer; }
 .wx-selected { stroke-width: 4px !important; }
 .wx-cyclone.wx-selected { filter: drop-shadow(0 0 10px rgb(var(--accent))); }
+
+/* ---------- Avoid zones & routes ---------- */
+@keyframes azPulse { 0%, 100% { fill-opacity: .08 } 50% { fill-opacity: .22 } }
+@keyframes azDash { to { stroke-dashoffset: -28 } }
+.az-zone.az-critical { animation: azPulse 1.8s ease-in-out infinite, azDash 2s linear infinite; }
+.az-zone.az-warning { animation: azDash 3s linear infinite; }
+.az-edge { animation: azDash 1.2s linear infinite; }
+.az-node { width: 26px; height: 26px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 14px;
+  background: rgb(var(--panel)); border: 2px solid var(--az); box-shadow: 0 0 0 3px color-mix(in srgb, var(--az) 30%, transparent), 0 2px 8px -2px rgba(0,0,0,.5); cursor: pointer; }
+.az-node.az-critical { animation: coreFlash 1.2s ease-in-out infinite; --pin: var(--az); }
+.route-line { transition: opacity .2s; }
+.route-line.dim { opacity: .25 !important; }
+.route-avoid { animation: azDash 1.4s linear infinite; }
+.route-node { width: 12px; height: 12px; border-radius: 9999px; background: rgb(var(--panel)); border: 3px solid var(--rc); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.route-end { width: 26px; height: 26px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+  color: #fff; background: var(--rc); border: 3px solid rgb(var(--panel)); box-shadow: 0 2px 8px rgba(0,0,0,.5); }
