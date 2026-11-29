@@ -13,7 +13,7 @@ const shell = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 function render(urlPath, meta) {
-  const url = `${SITE_URL}${urlPath === '/' ? '/' : urlPath}`;
+  const url = `${SITE_URL}${urlPath === '/' ? '/' : `${urlPath}/`}`;
   const head = [
     `<title>${esc(meta.title)}</title>`,
     `<meta name="description" content="${esc(meta.description)}" />`,
@@ -42,7 +42,7 @@ pages.forEach(([p, meta]) => write(p, meta));
 fs.writeFileSync(path.join(dist, '404.html'), render('/404', NOT_FOUND));
 
 const today = new Date().toISOString().slice(0, 10);
-const urls = pages.filter(([, m]) => !m.noindex).map(([p]) => `  <url><loc>${SITE_URL}${p === '/' ? '/' : p}</loc><lastmod>${today}</lastmod></url>`);
+const urls = pages.filter(([, m]) => !m.noindex).map(([p]) => `  <url><loc>${SITE_URL}${p === '/' ? '/' : `${p}/`}</loc><lastmod>${today}</lastmod></url>`);
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /global-market-pulse/inbox\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 console.log(`prerendered ${pages.length} pages + 404, sitemap and robots`);

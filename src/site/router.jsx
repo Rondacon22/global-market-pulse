@@ -8,7 +8,8 @@ import { metaFor, SITE_URL } from './meta';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, ''); // '' locally, '/global-market-pulse' on Pages
 
-export const href = (to) => `${BASE}${to === '/' ? '/' : to}`;
+// Trailing slash: GitHub Pages serves each page as folder/index.html and redirects /page to /page/.
+export const href = (to) => `${BASE}${to === '/' ? '/' : `${to.replace(/\/$/, '')}/`}`;
 
 function currentPath() {
   let p = window.location.pathname;
@@ -82,7 +83,7 @@ export function applyMeta(path) {
     if (el) { if (val == null) el.remove(); else el.setAttribute(attr, val); }
   };
   set('meta[name="description"]', 'content', m.description, { tag: 'meta', attrs: { name: 'description' } });
-  set('link[rel="canonical"]', 'href', m.noindex ? null : `${SITE_URL}${path === '/' ? '/' : path}`, { tag: 'link', attrs: { rel: 'canonical' } });
+  set('link[rel="canonical"]', 'href', m.noindex ? null : `${SITE_URL}${path === '/' ? '/' : `${path}/`}`, { tag: 'link', attrs: { rel: 'canonical' } });
   set('meta[name="robots"]', 'content', m.noindex ? 'noindex' : null, m.noindex ? { tag: 'meta', attrs: { name: 'robots' } } : null);
   set('meta[property="og:title"]', 'content', m.title);
   set('meta[property="og:description"]', 'content', m.description);

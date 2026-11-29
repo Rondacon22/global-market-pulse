@@ -36,9 +36,9 @@ self.addEventListener('notificationclick', (event) => {
   const hash = data.iso3 ? `#country-${data.iso3}` : data.tab ? `#${data.tab}` : '';
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const app = `${self.registration.scope}app`;
+    const app = `${self.registration.scope}app/`;
     // An open dashboard handles the tap itself; an open website page is sent to the dashboard.
-    const dash = all.find((c) => c.url.startsWith(app));
+    const dash = all.find((c) => c.url.startsWith(app.slice(0, -1)));
     if (dash) {
       dash.postMessage({ type: 'open', iso3: data.iso3, tab: data.tab });
       return dash.focus();
