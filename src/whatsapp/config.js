@@ -10,7 +10,7 @@
 const env = import.meta.env || {};
 
 /** Your WhatsApp business number, digits only, e.g. '923001234567'. */
-const NUMBER = '';
+const NUMBER = '923320145765';
 
 export const WHATSAPP = {
   number: String(env.VITE_WHATSAPP_NUMBER || NUMBER).replace(/\D/g, ''),
