@@ -1,5 +1,6 @@
+import InfoTip from '../onboarding/InfoTip';
 import { forwardRef, useEffect, useRef, useState } from 'react';
-import { Download, FileImage, FileSpreadsheet, ArrowUpRight, ArrowDownRight, ArrowRight, Info } from 'lucide-react';
+import { Download, FileImage, FileSpreadsheet, ArrowUpRight, ArrowDownRight, ArrowRight } from 'lucide-react';
 import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
 import { exportCsv, exportPng } from '../utils/export';
 import { SEVERITY } from '../engine/alertEngine';
@@ -46,9 +47,7 @@ export const Card = forwardRef(function Card({ title, subtitle, icon: Icon, acti
             <h2 className="card-title flex items-center gap-2">
               {Icon && <Icon size={15} className="shrink-0 text-accent" />}
               <span className="truncate">{title}</span>
-              {info && (
-                <span title={info} className="text-faint"><Info size={12} /></span>
-              )}
+              {info && <InfoTip text={info} label={`About ${typeof title === 'string' ? title : 'this'}`} />}
             </h2>
             {subtitle && <p className="card-sub mt-0.5">{subtitle}</p>}
           </div>

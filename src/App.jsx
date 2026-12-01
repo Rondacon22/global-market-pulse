@@ -20,6 +20,8 @@ import { DATA_CONFIG } from './services/config';
 import { Link, navigate, usePath } from './site/router';
 import { TAB_BY_ID, TAB_BY_PATH } from './site/meta';
 import { WhatsAppFloat } from './whatsapp/WhatsApp';
+import Onboarding from './onboarding/Onboarding';
+import Checklist from './onboarding/Checklist';
 import { setWhatsAppContext } from './whatsapp/whatsapp';
 import { COUNTRY_BY_ISO3 } from './data/countries';
 import { CITY_BY_ID } from './data/cities';
@@ -38,7 +40,7 @@ const TABS = [
 function Tabs() {
   const { tab, setTab, activeAlerts, markRead } = useMarket();
   return (
-    <nav className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 scroll-thin" aria-label="Sections">
+    <nav data-tour="tabs" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 scroll-thin" aria-label="Sections">
       {TABS.map((t) => {
         const on = tab === t.id;
         return (
@@ -65,7 +67,7 @@ function Overview() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="min-w-0 xl:col-span-2"><MapView /></div>
+        <div className="min-w-0 xl:col-span-2" data-tour="map"><MapView /></div>
         <AlertPanel className="h-[520px] xl:h-auto xl:max-h-[668px]" />
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
@@ -144,6 +146,7 @@ function Shell() {
         <FilterBar open={filtersOpen} onClose={() => setFiltersOpen(false)} />
         <main id="main" tabIndex={-1} className="min-w-0 focus:outline-none flex-1 space-y-4 px-3 py-4 sm:px-5">
           <Crumbs />
+          <Checklist />
           <KpiCards />
           <Tabs />
           <div key={tab} className="animate-fadeUp">
@@ -171,6 +174,7 @@ function Shell() {
       <AssistantPanel />
       <Toasts />
       <WhatsAppFloat source={`app:${tab}`} />
+      <Onboarding />
     </div>
   );
 }

@@ -7,6 +7,7 @@ export const NAV = [
   { to: '/use-cases', label: 'Use cases' },
   { to: '/insights', label: 'Insights' },
   { to: '/about', label: 'About' },
+  { to: '/help', label: 'Help' },
   { to: '/contact', label: 'Contact' },
 ];
 

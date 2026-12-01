@@ -3,6 +3,7 @@ import { Search, X, CornerDownLeft, FileText, LayoutDashboard, Globe2, HelpCircl
 import { navigate } from './router';
 import { PAGES, APP_TABS } from './meta';
 import { FEATURES, FAQ, USE_CASES } from './content';
+import { GUIDES } from './pages/Help';
 import { COUNTRIES } from '../data/countries';
 
 const GROUPS = { page: { label: 'Pages', icon: FileText }, app: { label: 'Dashboard', icon: LayoutDashboard }, country: { label: 'Countries', icon: Globe2 }, help: { label: 'Help', icon: HelpCircle } };
@@ -12,6 +13,7 @@ function buildIndex() {
   Object.entries(PAGES).filter(([, m]) => !m.noindex).forEach(([to, m]) => items.push({ group: 'page', to, label: m.label, hint: m.description }));
   FEATURES.forEach((f) => items.push({ group: 'page', to: `/features#${f.id}`, label: f.title, hint: f.summary }));
   USE_CASES.forEach((u) => items.push({ group: 'page', to: `/use-cases#${u.id}`, label: `Use case: ${u.who}`, hint: u.goal }));
+  GUIDES.forEach((g) => items.push({ group: 'help', to: `/help#${g.id}`, label: `How to: ${g.title.toLowerCase()}`, hint: g.why }));
   items.push({ group: 'page', to: '/about#methodology', label: 'Methodology', hint: 'How the simulation and data sources work' });
   APP_TABS.forEach((t) => items.push({ group: 'app', to: t.path, label: t.label, hint: t.description }));
   COUNTRIES.forEach((c) => items.push({ group: 'country', to: `/app#country-${c.iso3}`, label: c.name, hint: `${c.region} · ${c.stockIndex} · open on the live map`, extra: c.iso3 }));

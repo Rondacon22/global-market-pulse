@@ -1,3 +1,4 @@
+import { TIPS, EMPTY } from '../onboarding/content';
 import { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -347,6 +348,7 @@ export default function MapView() {
     <Card
       ref={cardRef}
       title="Live market map"
+      info={TIPS.map}
       subtitle={`${legendTitle}${weatherOn ? ' + weather' : ''} · ${m.isLive ? 'live' : 'replay'} · click any country, city or storm`}
       icon={MapIcon}
       exportName={`map-${metric}`}

@@ -1,3 +1,4 @@
+import { TIPS, EMPTY } from '../onboarding/content';
 import { useEffect, useMemo, useState } from 'react';
 import { BellRing, Star, UserCog, CloudLightning, Route as RouteIcon } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
@@ -81,6 +82,7 @@ export default function AlertPanel({ className = '' }) {
   return (
     <Card
       title="Alert feed"
+      info={TIPS.alertFeed}
       subtitle="Threshold breaches, newest first"
       icon={BellRing}
       className={className}
@@ -108,7 +110,7 @@ export default function AlertPanel({ className = '' }) {
         </button>
       </div>
       <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 scroll-thin">
-        {list.length === 0 && <Empty>No alerts match these filters.</Empty>}
+        {list.length === 0 && <Empty>{EMPTY.alertFeed}</Empty>}
         {list.map((a) => (
           <AlertRow key={a.id} a={a} onClick={() => openAlert(a)} />
         ))}

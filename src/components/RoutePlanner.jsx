@@ -1,3 +1,4 @@
+import { TIPS, EMPTY } from '../onboarding/content';
 import { WhatsAppIconLink } from '../whatsapp/WhatsApp';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -186,6 +187,7 @@ function Comparison({ plan, selected, onSelect }) {
   return (
     <Card
       title="Route comparison"
+      info={TIPS.routeCompare}
       subtitle="Ranked by the option you choose; routes to avoid are listed last"
       icon={Trophy}
       exportName={`routes-${plan.from}-${plan.to}-${plan.mode}`}
@@ -246,7 +248,7 @@ function SavedRoutes({ current }) {
       )}
       bodyClass="p-2"
     >
-      {savedRoutes.length === 0 && <Empty>Save a route to watch it for disruptions.</Empty>}
+      {savedRoutes.length === 0 && <Empty>{EMPTY.savedRoutes}</Empty>}
       <ul className="space-y-1">
         {savedRoutes.map((r) => {
           const s = statuses[r.id];
@@ -277,6 +279,7 @@ function AvoidList({ zones }) {
   return (
     <Card
       title="Avoid zones"
+      info={TIPS.avoidZones}
       subtitle={`${zones.length} areas unsafe or slow for logistics right now`}
       icon={ShieldAlert}
       exportName="avoid-zones"

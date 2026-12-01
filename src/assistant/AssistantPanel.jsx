@@ -121,6 +121,7 @@ export default function AssistantPanel() {
   const send = async (text) => {
     const q = text.trim();
     if (!q || busy || !server || tooLong) return;
+    window.dispatchEvent(new Event('gmp:assistant-asked')); // ticks the "Ask the AI helper" checklist item
     setInput('');
     setBusy(true);
     const prior = [...apiRef.current].reverse().find((m) => m.role === 'user')?.content;

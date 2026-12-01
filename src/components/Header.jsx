@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2, Sparkles } from 'lucide-react';
 import GlobalSearch from './GlobalSearch';
 import { Link } from '../site/router';
+import { HelpMenu } from '../onboarding/Onboarding';
+import { EMPTY } from '../onboarding/content';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
 import { SECTOR_BY_ID } from '../data/sectors';
@@ -74,7 +76,7 @@ function WatchlistMenu({ onClose }) {
       </div>
       <div className="max-h-96 overflow-y-auto p-2 scroll-thin">
         <div className="label px-2 pt-1">Countries</div>
-        {watchlist.countries.length === 0 && <p className="px-2 pb-2 text-xs text-muted">Star a country from its detail panel.</p>}
+        {watchlist.countries.length === 0 && <p className="px-2 pb-2 text-xs text-muted">{EMPTY.watchlistCountries}</p>}
         {watchlist.countries.map((iso) => {
           const c = sim.countries[iso];
           const meta = COUNTRY_BY_ISO3[iso];
@@ -145,6 +147,7 @@ export default function Header({ onToggleFilters }) {
           <LiveIndicator />
           <button
             type="button"
+            data-tour="ask"
             className={`icon-btn ${assistantOpen ? 'border-accent/60 text-accent' : ''}`}
             onClick={() => setAssistantOpen((o) => !o)}
             title="Ask the AI assistant"
@@ -154,6 +157,7 @@ export default function Header({ onToggleFilters }) {
           </button>
           <button
             type="button"
+            data-tour="alerts"
             className="icon-btn relative"
             onClick={() => { setTab('alerts'); markRead(); }}
             title="Alerts"
@@ -165,11 +169,12 @@ export default function Header({ onToggleFilters }) {
             )}
           </button>
           <div className="relative" ref={wref}>
-            <button type="button" className="icon-btn" onClick={() => setWatchOpen((o) => !o)} title="Watchlist" aria-label="Watchlist">
+            <button type="button" data-tour="watchlist" className="icon-btn" onClick={() => setWatchOpen((o) => !o)} title="Watchlist" aria-label="Watchlist">
               <Star size={15} className={watchlist.countries.length + watchlist.sectors.length ? 'fill-warn text-warn' : ''} />
             </button>
             {watchOpen && <WatchlistMenu onClose={() => setWatchOpen(false)} />}
           </div>
+          <span className="hidden sm:block"><HelpMenu /></span>
           <button type="button" className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Toggle theme" aria-label="Toggle dark mode">
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>

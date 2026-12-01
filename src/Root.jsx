@@ -7,6 +7,7 @@ import UseCases from './site/pages/UseCases';
 import Insights from './site/pages/Insights';
 import About from './site/pages/About';
 import Contact from './site/pages/Contact';
+import Help from './site/pages/Help';
 import { PageHero } from './site/ui';
 
 // The dashboard (maps, charts, simulator) and the private inbox load only when opened.
@@ -14,7 +15,7 @@ import { PageHero } from './site/ui';
 const Dashboard = lazy(() => import('./App'));
 const Inbox = lazy(() => import('./site/pages/Inbox'));
 
-const PAGES = { '/': Home, '/features': Features, '/use-cases': UseCases, '/insights': Insights, '/about': About, '/contact': Contact, '/inbox': Inbox };
+const PAGES = { '/': Home, '/features': Features, '/use-cases': UseCases, '/insights': Insights, '/about': About, '/contact': Contact, '/help': Help, '/inbox': Inbox };
 
 function NotFound() {
   return (

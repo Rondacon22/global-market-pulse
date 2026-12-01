@@ -1,3 +1,5 @@
+import { TIPS } from '../onboarding/content';
+import PermissionPrompt from '../onboarding/PermissionPrompt';
 import { useEffect, useState } from 'react';
 import { Smartphone, BellRing, BellOff, Send, Download, Share, PlusSquare, ShieldAlert, Check, Cloud, CloudOff } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
@@ -56,7 +58,14 @@ export default function PhoneAlerts() {
 
   const flash = (text) => { setMsg(text); setTimeout(() => setMsg(''), 4000); };
 
-  const enable = async () => {
+  // Explain why first; the browser's own prompt only appears after "Turn on alerts".
+  const [asking, setAsking] = useState(false);
+  const enable = () => {
+    if (perm === 'granted') { allow(); return; }
+    setAsking(true);
+  };
+  const allow = async () => {
+    setAsking(false);
     const result = await requestPermission();
     setPerm(result);
     if (result === 'granted') {
@@ -78,6 +87,7 @@ export default function PhoneAlerts() {
   return (
     <Card
       title="Phone alerts"
+      info={TIPS.phoneAlerts}
       subtitle="Get a notification on your phone when a market crosses a risk threshold"
       icon={Smartphone}
       actions={(
@@ -86,6 +96,7 @@ export default function PhoneAlerts() {
         </span>
       )}
     >
+      {asking && <PermissionPrompt onAllow={allow} onLater={() => setAsking(false)} />}
       <div className="space-y-4">
         {/* iPhone / iPad: notifications only exist for installed web apps */}
         {ios && !standalone && (

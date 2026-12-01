@@ -1,3 +1,4 @@
+import { TIPS, EMPTY } from '../onboarding/content';
 import { useMemo, useState } from 'react';
 import { BellPlus, History, Trash2, Power, ShieldAlert, Search } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
@@ -22,7 +23,7 @@ function CustomAlertForm() {
   const name = `${iso3 === 'ANY' ? 'Any country' : `${COUNTRY_BY_ISO3[iso3].name}'s`} ${m.label.replace(/ \(.*\)$/, '').toLowerCase()} ${op === 'below' ? 'falls below' : 'rises above'} ${threshold}${/\(%\)/.test(m.label) ? '%' : ''}`;
 
   return (
-    <Card title="Create custom alert" subtitle="Get notified when your condition is met" icon={BellPlus}>
+    <Card title="Create custom alert" subtitle="Get notified when your condition is met" icon={BellPlus} info={TIPS.customAlert}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -91,7 +92,7 @@ function RulesList() {
   const { rules, removeRule, toggleRule, sim, N } = useMarket();
   return (
     <Card title="Your alert rules" subtitle={`${rules.filter((r) => r.enabled).length} active`} icon={ShieldAlert}>
-      {rules.length === 0 && <Empty>No custom rules yet.</Empty>}
+      {rules.length === 0 && <Empty>{EMPTY.customRules}</Empty>}
       <ul className="space-y-2">
         {rules.map((r) => {
           const m = CUSTOM_METRIC_BY_ID[r.metric];
@@ -174,7 +175,7 @@ function HistoryLog() {
             ))}
           </tbody>
         </table>
-        {rows.length === 0 && <Empty>No alerts in the log.</Empty>}
+        {rows.length === 0 && <Empty>{EMPTY.alertLog}</Empty>}
       </div>
     </Card>
   );

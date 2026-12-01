@@ -167,7 +167,7 @@ function Footer() {
   const cols = [
     { title: 'Product', links: [{ to: '/features', label: 'Features' }, { to: '/use-cases', label: 'Use cases' }, { to: '/insights', label: 'Live market brief' }, { to: '/app', label: 'Open dashboard' }] },
     { title: 'Dashboard', links: APP_TABS.map((t) => ({ to: t.path, label: t.label })) },
-    { title: 'Company', links: [{ to: '/about', label: 'About' }, { to: '/about#methodology', label: 'Methodology' }, { to: '/about#privacy', label: 'Privacy' }, { to: '/about#faq', label: 'FAQ' }, { to: '/contact', label: 'Contact' }] },
+    { title: 'Company', links: [{ to: '/about', label: 'About' }, { to: '/about#methodology', label: 'Methodology' }, { to: '/about#privacy', label: 'Privacy' }, { to: '/help', label: 'Help and guides' }, { to: '/about#faq', label: 'FAQ' }, { to: '/contact', label: 'Contact' }] },
   ];
   return (
     <footer className="on-dark bg-navy text-white">

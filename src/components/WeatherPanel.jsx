@@ -1,3 +1,4 @@
+import { TIPS, EMPTY } from '../onboarding/content';
 import { useMemo, useState } from 'react';
 import { CloudSun, Wheat, LineChart as LineIcon, CalendarDays, Activity, AlertTriangle, Flame } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -41,6 +42,7 @@ function EventsBoard() {
   return (
     <Card
       title="Weather events & market impact"
+      info={TIPS.weather}
       subtitle={`${events.length} ${view === 'upcoming' ? 'forecast or under way' : 'in the past 30 days'}${region === 'all' ? '' : ` · ${region}`}`}
       icon={CloudSun}
       exportName="weather-events"
@@ -68,7 +70,7 @@ function EventsBoard() {
           </select>
         </label>
       </div>
-      {events.length === 0 ? <Empty>No weather events match these filters.</Empty> : (
+      {events.length === 0 ? <Empty>{EMPTY.weather}</Empty> : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {events.slice(0, 12).map((ev) => (
             <WeatherEventCard key={ev.id} ev={ev} tick={T} nowTick={sim.tick} compact onOpen={() => select({ type: 'weather', id: ev.id })} />

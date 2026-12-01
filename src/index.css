@@ -25,7 +25,7 @@
   --faint: 122 138 166;   /* AA on panel */
   --accent: 56 189 248;
   --up: 34 197 94;
-  --down: 240 82 82;
+  --down: 248 113 113;   /* AA on tinted badges */
   --warn: 245 158 11;
 }
 :root.light {

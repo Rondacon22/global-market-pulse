@@ -38,6 +38,11 @@ export const PAGES = {
     title: 'Contact — Send us a message | Global Market Pulse',
     description: 'Questions, feedback or partnership ideas? Send a message through the contact form and we will reply by email.',
   },
+  '/help': {
+    label: 'Help',
+    title: 'Help and guides — How to use the dashboard | Global Market Pulse',
+    description: 'Short step-by-step guides: read the live map, get phone alerts, check weather impact, plan a route, ask the AI helper, and install the app.',
+  },
   '/inbox': {
     label: 'Inbox',
     title: 'Inbox | Global Market Pulse',

@@ -63,7 +63,7 @@ export default function GlobalSearch() {
   const Icon = { country: Globe2, city: MapPin, sector: Layers };
 
   return (
-    <div ref={boxRef} className="relative w-full max-w-md">
+    <div ref={boxRef} data-tour="search" className="relative w-full max-w-md">
       <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
       <input
         ref={inputRef}
