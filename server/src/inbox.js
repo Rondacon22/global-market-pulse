@@ -5,11 +5,13 @@
  *   POST /api/contact     { name, email, topic, message, website }  (website = honeypot)
  *   POST /api/newsletter  { email, website }
  *   GET  /api/inbox       → { claimed }
- *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe', id?, email? }
+ *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe' | 'wa_reply' | 'wa_release', id?, email?, wa_id?, text? }
+ *   POST /api/wa-click    { source }  anonymous WhatsApp button click count
  *
  * The inbox password is chosen by whoever opens /inbox first (the site owner, right
  * after deploying). It is stored as a salted PBKDF2-SHA-256 hash, never in plain text.
  */
+import { countClick, inboxWhatsApp } from './whatsapp.js';
 
 const MAX_MESSAGES = 500;
 const MAX_SUBSCRIBERS = 5000;
@@ -51,8 +53,8 @@ export function initInboxTables(sql) {
 }
 
 /** Returns a Response if `pathname` is one of ours, otherwise null. */
-export async function handleInbox(sql, req, pathname) {
-  if (!['/api/contact', '/api/newsletter', '/api/inbox'].includes(pathname)) return null;
+export async function handleInbox(sql, req, pathname, env = {}) {
+  if (!['/api/contact', '/api/newsletter', '/api/inbox', '/api/wa-click'].includes(pathname)) return null;
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
   const now = Date.now();
   const hour = Math.floor(now / 3_600_000);
@@ -61,6 +63,8 @@ export async function handleInbox(sql, req, pathname) {
     const n = sql.exec('INSERT INTO quota (k, n, exp) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n', `${kind}:${ip}:${hour}`, (hour + 1) * 3_600_000).one().n;
     return n > limit;
   };
+
+  if (pathname === '/api/wa-click') return req.method === 'POST' ? countClick(sql, req, overLimit) : json({ error: 'method not allowed' }, 405);
 
   if (pathname === '/api/inbox' && req.method === 'GET') {
     return json({ claimed: sql.exec('SELECT COUNT(*) AS n FROM owner').one().n > 0 });
@@ -119,5 +123,6 @@ export async function handleInbox(sql, req, pathname) {
     ok: true,
     messages: sql.exec('SELECT id, created, name, email, topic, body FROM messages ORDER BY id DESC LIMIT 200').toArray(),
     subscribers: sql.exec('SELECT email, created FROM newsletter ORDER BY created DESC').toArray(),
+    whatsapp: await inboxWhatsApp(env, sql, body),
   });
 }

@@ -1,0 +1,16 @@
+# Copy to server/.dev.vars for `npx wrangler dev` (never commit .dev.vars).
+# In production these are Cloudflare Worker secrets, set by the deploy workflow from
+# GitHub repository secrets with the same names. The website and app never see them.
+
+# WhatsApp Business Cloud API (Meta) — auto-reply bot. All four are required to turn it on.
+WHATSAPP_TOKEN=            # permanent System User access token (whatsapp_business_messaging permission)
+WHATSAPP_PHONE_NUMBER_ID=  # the ID of your business phone number (not the number itself)
+WHATSAPP_VERIFY_TOKEN=     # any long random string; paste the same value into Meta's webhook settings
+WHATSAPP_APP_SECRET=       # Meta app > App settings > Basic > App secret (verifies webhook signatures)
+
+# Optional
+# WHATSAPP_API_VERSION=v23.0
+# WHATSAPP_API_BASE=http://127.0.0.1:9999   # local tests against a mock only
+
+# Alert server (optional): set to 1 to accept push endpoints from any host in local tests
+# DEV_ALLOW_ANY_ENDPOINT=1

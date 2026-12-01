@@ -132,6 +132,10 @@ export const FAQ = [
     a: 'Open the Alerts tab and turn on phone alerts. On Android and desktop this works in the browser. On iPhone or iPad (iOS 16.4 or later), add the site to your home screen first. Alerts arrive even when the app is closed.',
   },
   {
+    q: 'Can I reach you on WhatsApp?',
+    a: 'Yes. Use the green WhatsApp button on any page. Our assistant replies straight away with today’s market brief, our hours, or a hand-over to a person. People reply Monday to Friday, 9:00–18:00 Pakistan time.',
+  },
+  {
     q: 'What do you do with my data?',
     a: 'The dashboard keeps your watchlist and settings in your own browser. If you turn on phone alerts, the server stores your device’s push address and your alert rules, nothing else. Contact messages and newsletter emails are only used to reply to you.',
   },

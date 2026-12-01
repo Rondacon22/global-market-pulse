@@ -6,6 +6,9 @@ import { Logo, postServer } from './ui';
 import { NAV } from './content';
 import { APP_TABS } from './meta';
 import SiteSearch from './SiteSearch';
+import { WhatsAppFloat } from '../whatsapp/WhatsApp';
+import { messageForPath } from '../whatsapp/whatsapp';
+import { WHATSAPP } from '../whatsapp/config';
 
 const REPO = 'https://github.com/rondacon22/global-market-pulse';
 
@@ -197,6 +200,7 @@ function Footer() {
 
 export default function SiteLayout({ children }) {
   const [search, setSearch] = useState(false);
+  const path = usePath();
   useEffect(() => {
     document.documentElement.classList.add('site');
     const key = (e) => {
@@ -213,6 +217,7 @@ export default function SiteLayout({ children }) {
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
       <Footer />
       <SiteSearch open={search} onClose={() => setSearch(false)} />
+      {!WHATSAPP.hiddenOn.includes(path) && <WhatsAppFloat fallbackMessage={messageForPath(path)} source={`site${path}`} />}
     </div>
   );
 }

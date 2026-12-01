@@ -19,6 +19,11 @@ import { WeatherEventPanel } from './components/WeatherEvent';
 import { DATA_CONFIG } from './services/config';
 import { Link, navigate, usePath } from './site/router';
 import { TAB_BY_ID, TAB_BY_PATH } from './site/meta';
+import { WhatsAppFloat } from './whatsapp/WhatsApp';
+import { setWhatsAppContext } from './whatsapp/whatsapp';
+import { COUNTRY_BY_ISO3 } from './data/countries';
+import { CITY_BY_ID } from './data/cities';
+import { NODE_BY_ID, MODE_BY_ID } from './data/logistics';
 
 const TABS = [
   { id: 'overview', label: 'Live map', icon: MapIcon },
@@ -89,6 +94,21 @@ function useTabUrl() {
   }, [pathTab]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** Pre-fills WhatsApp messages with what the user is looking at in the dashboard. */
+function useWhatsAppContext() {
+  const { tab, selection, plannerQuery } = useMarket();
+  useEffect(() => {
+    let msg;
+    if (selection?.type === 'country' && COUNTRY_BY_ISO3[selection.id]) msg = `Hi, I have a question about ${COUNTRY_BY_ISO3[selection.id].name} on the Global Market Pulse live map.`;
+    else if (selection?.type === 'city' && CITY_BY_ID[selection.id]) msg = `Hi, I have a question about ${CITY_BY_ID[selection.id].name} on the Global Market Pulse live map.`;
+    else if (tab === 'routes' && plannerQuery && NODE_BY_ID[plannerQuery.from] && NODE_BY_ID[plannerQuery.to]) {
+      msg = `Hi, I need help with the route ${NODE_BY_ID[plannerQuery.from].name} → ${NODE_BY_ID[plannerQuery.to].name} (${MODE_BY_ID[plannerQuery.mode]?.label || plannerQuery.mode}) in Global Market Pulse.`;
+    } else msg = `Hi, I need help with the ${TAB_BY_ID[tab].label} section of the Global Market Pulse dashboard.`;
+    setWhatsAppContext(msg);
+  }, [tab, selection, plannerQuery]);
+  useEffect(() => () => setWhatsAppContext(null), []);
+}
+
 function Crumbs() {
   const { tab } = useMarket();
   return (
@@ -111,6 +131,7 @@ function Shell() {
   const { tab } = useMarket();
   const [filtersOpen, setFiltersOpen] = useState(false);
   useTabUrl();
+  useWhatsAppContext();
   useEffect(() => {
     // The dashboard keeps its own dark/light theme; the site's light-only styles step aside.
     document.documentElement.classList.remove('site');
@@ -149,6 +170,7 @@ function Shell() {
       <AssistantLauncher />
       <AssistantPanel />
       <Toasts />
+      <WhatsAppFloat source={`app:${tab}`} />
     </div>
   );
 }

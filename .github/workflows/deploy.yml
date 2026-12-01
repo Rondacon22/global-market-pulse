@@ -23,6 +23,11 @@ jobs:
       url: ${{ steps.deploy.outputs.url }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # WhatsApp Cloud API credentials (optional; the bot stays off until all four exist).
+      WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+      WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
+      WHATSAPP_VERIFY_TOKEN: ${{ secrets.WHATSAPP_VERIFY_TOKEN }}
+      WHATSAPP_APP_SECRET: ${{ secrets.WHATSAPP_APP_SECRET }}
     steps:
       - uses: actions/checkout@v4
         if: env.CLOUDFLARE_API_TOKEN != ''
@@ -57,6 +62,10 @@ jobs:
             echo "::error::Could not find the workers.dev URL. If this is a new Cloudflare account, open Workers & Pages in the Cloudflare dashboard once to choose a workers.dev subdomain, then re-run this workflow."
             exit 1
           fi
+          # Copy WhatsApp credentials from GitHub secrets into Cloudflare Worker secrets.
+          for name in WHATSAPP_TOKEN WHATSAPP_PHONE_NUMBER_ID WHATSAPP_VERIFY_TOKEN WHATSAPP_APP_SECRET; do
+            if [ -n "${!name}" ]; then printf '%s' "${!name}" | npx wrangler secret put "$name" > /dev/null && echo "Set $name"; fi
+          done
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Alert server: $url" >> "$GITHUB_STEP_SUMMARY"
       - name: Note
@@ -80,6 +89,8 @@ jobs:
         env:
           # Pages live at /global-market-pulse/, so asset and page URLs need that prefix.
           VITE_BASE: /${{ github.event.repository.name }}/
+          # WhatsApp click-to-chat number (repository variable; optional, overrides src/whatsapp/config.js).
+          VITE_WHATSAPP_NUMBER: ${{ vars.WHATSAPP_NUMBER }}
           # Fall back to the known server address if this run's server step was skipped or failed.
           VITE_ALERT_SERVER: ${{ needs.server.outputs.url || 'https://gmp-alerts.rameen-malik22.workers.dev' }}
       - uses: actions/configure-pages@v5

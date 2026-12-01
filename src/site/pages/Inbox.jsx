@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Lock, Trash2, Mail, RefreshCw, LogOut } from 'lucide-react';
 import { postServer } from '../ui';
 import { DATA_CONFIG } from '../../services/config';
+import InboxWhatsApp from './InboxWhatsApp';
 
 /** Private page for the site owner: contact messages and newsletter sign-ups. */
 export default function Inbox() {
@@ -76,11 +77,11 @@ export default function Inbox() {
         </div>
         {error && <p role="alert" className="mt-4 text-sm text-[#B91C1C]">{error}</p>}
         <div role="tablist" aria-label="Inbox sections" className="mt-8 flex gap-2 border-b border-stone">
-          {[['messages', `Messages (${data.messages.length})`], ['subscribers', `Newsletter (${data.subscribers.length})`]].map(([id, label]) => (
+          {[['messages', `Messages (${data.messages.length})`], ['subscribers', `Newsletter (${data.subscribers.length})`], ['whatsapp', `WhatsApp${data.whatsapp?.threads?.some((t) => t.withPerson) ? ' •' : ''}`]].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`-mb-px border-b-2 px-4 py-3 text-[15px] font-semibold ${tab === id ? 'border-navy text-ink' : 'border-transparent text-slate hover:text-ink'}`}>{label}</button>
           ))}
         </div>
-        {tab === 'messages' ? (
+        {tab === 'whatsapp' ? <InboxWhatsApp wa={data.whatsapp} busy={busy} call={call} /> : tab === 'messages' ? (
           <ul className="mt-6 space-y-4">
             {data.messages.length === 0 && <li className="s-body">No messages yet.</li>}
             {data.messages.map((m) => (

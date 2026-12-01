@@ -8,6 +8,7 @@ import { SECTORS } from '../data/sectors';
 import { METRICS, pctChange, diff, metricValue, formatMetric, demandIndex } from '../engine/metrics';
 import { countryDemographics } from '../engine/demographics';
 import { dayLabel, fmtPop, fmtUsd, timeAgo } from '../utils/format';
+import { WhatsAppIconLink } from '../whatsapp/WhatsApp';
 import { ChartTooltip, Delta, ExportMenu, SeverityBadge, Stat } from './ui';
 import { WEATHER_TYPES, ZONE_BY_ID } from '../data/weather';
 import { assessImpact, eventLabel, eventStatus } from '../engine/weather';
@@ -115,6 +116,7 @@ export default function DetailPanel() {
             <button type="button" className="icon-btn" onClick={() => toggleWatch('countries', iso3)} title={watched ? 'Remove from watchlist' : 'Add to watchlist'} aria-label="Toggle watchlist">
               <Star size={15} className={watched ? 'fill-warn text-warn' : ''} />
             </button>
+            <WhatsAppIconLink message={`Hi, I have a question about ${name} on the Global Market Pulse live map.`} source={`app:detail:${isCity ? city.id : iso3}`} label={`Ask about ${name} on WhatsApp`} />
             <ExportMenu targetRef={ref} rows={exportRows} filename={`${name.toLowerCase().replace(/\s+/g, '-')}-detail`} />
             <button type="button" className="icon-btn" onClick={() => select(null)} aria-label="Close"><X size={15} /></button>
           </div>

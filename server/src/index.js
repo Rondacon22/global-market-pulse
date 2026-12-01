@@ -22,6 +22,7 @@ import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
 import { NODE_BY_ID, MODE_BY_ID } from '../../src/data/logistics.js';
 import { sendPush, b64urlEncode } from './webpush.js';
 import { handleInbox, initInboxTables } from './inbox.js';
+import { handleWebhook, initWhatsAppTables, processWebhook } from './whatsapp.js';
 import { handleChat } from './chat.js';
 
 // Free assistant: one request per question. Keeps one visitor from using up the shared free daily allowance.
@@ -82,6 +83,9 @@ export default {
       return new Response(JSON.stringify({ error: 'origin not allowed' }), { status: 403, headers: { 'content-type': 'application/json' } });
     }
     const stub = env.MARKET.get(env.MARKET.idFromName('global'));
+    // WhatsApp webhook from Meta (signature-checked; no browser Origin involved).
+    const wa = await handleWebhook(req, env, ctx, stub);
+    if (wa) return wa;
     if (url.pathname === '/api/chat') {
       if (req.method !== 'POST') return withCors(new Response('Method not allowed', { status: 405 }), origin);
       if (!origin) return new Response(JSON.stringify({ error: 'origin not allowed' }), { status: 403, headers: { 'content-type': 'application/json' } });
@@ -124,6 +128,7 @@ export class Market extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS quota (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL, payload TEXT NOT NULL, urgency TEXT NOT NULL, created INTEGER NOT NULL)`);
     initInboxTables(this.sql);
+    initWhatsAppTables(this.sql);
     this.sim = null;
     this.engine = new AlertEngine();
     this.vapid = null;
@@ -303,7 +308,13 @@ export class Market extends DurableObject {
 
     if (req.method === 'POST' && pathname === '/api/ping') return json({ ok: true });
 
-    const inbox = await handleInbox(this.sql, req, pathname);
+    // Internal (Worker → Durable Object only): a verified WhatsApp webhook payload.
+    if (req.method === 'POST' && pathname === '/internal/wa') {
+      try { await processWebhook(this.env, this.sql, this.sim, await req.json()); } catch (e) { console.warn('wa webhook', e.message); }
+      return json({ ok: true });
+    }
+
+    const inbox = await handleInbox(this.sql, req, pathname, this.env);
     if (inbox) return inbox;
 
     // Internal (Worker → Durable Object only): rate limits for the AI assistant.

@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { CheckCircle2, Clock, MessageSquare, LifeBuoy, ArrowRight } from 'lucide-react';
 import { Link } from '../router';
 import { PageHero, postServer } from '../ui';
+import { ChatOnWhatsApp } from '../../whatsapp/WhatsApp';
+import { whatsappEnabled } from '../../whatsapp/whatsapp';
 
 const TOPICS = ['General question', 'Using the dashboard', 'Data & methodology', 'Partnership', 'Bug report', 'Other'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -63,6 +65,7 @@ export default function Contact() {
                 <p className="s-body mt-4 text-lg">We’ll reply to <b className="text-ink">{v.email.trim()}</b>, usually within two working days.</p>
                 <div className="mt-8 flex flex-col gap-4 sm:flex-row">
                   <Link to="/app" className="s-btn s-btn-primary">Back to the dashboard <ArrowRight size={18} aria-hidden="true" /></Link>
+                  <ChatOnWhatsApp variant="outline" showNote={false} label="Follow up on WhatsApp" message={`Hi, I just sent a message through the contact form about “${v.topic}”.`} source="site/contact:sent" className="text-ink" />
                   <button type="button" className="s-btn s-btn-ghost" onClick={() => { setV({ name: '', email: '', topic: TOPICS[0], message: '', website: '' }); setStatus({ state: 'idle', error: '' }); }}>Send another message</button>
                 </div>
               </div>
@@ -99,6 +102,13 @@ export default function Contact() {
             )}
           </div>
           <aside className="col-span-12 space-y-6 lg:col-span-4 lg:col-start-9" aria-label="Before you write">
+            {whatsappEnabled() && (
+              <div className="rounded-2xl bg-[#ECFDF3] p-6 ring-1 ring-[#A7F3C4]">
+                <h2 className="font-semibold text-ink">Prefer WhatsApp?</h2>
+                <p className="s-body mt-1">Message us directly. Our assistant answers right away, and a person replies during business hours.</p>
+                <ChatOnWhatsApp className="mt-4 text-slate" message="Hi Global Market Pulse, I’d like to get in touch." source="site/contact:aside" />
+              </div>
+            )}
             {[
               { icon: Clock, title: 'Reply time', text: 'Usually within two working days.' },
               { icon: LifeBuoy, title: 'Need help right now?', text: 'Open the dashboard and press Ask AI. It knows where everything is.', to: '/app', link: 'Open the dashboard' },
