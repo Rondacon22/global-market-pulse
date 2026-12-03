@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight, CloudLightning, Truck } from 'lucide-react';
+import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight, CloudLightning, Truck, RotateCcw, Undo2 } from 'lucide-react';
 import { notifyStatus } from './PhoneAlerts';
 import { useMarket } from '../store/MarketContext';
 import { METRIC_LIST, RANGES } from '../engine/metrics';
@@ -9,6 +9,51 @@ import { SHOCK_TYPES } from '../engine/simulator';
 import { WEATHER_SCENARIOS, WEATHER_TYPE_LIST } from '../data/weather';
 import { ROUTE_SCENARIOS, MODES } from '../data/logistics';
 import { Segmented } from './ui';
+
+/** Starting values for every filter (map colours are a display preference, not a filter). */
+const FILTER_DEFAULTS = { metric: 'growth', rangeId: '30d', region: 'all', sector: 'all', weatherType: 'all', transportMode: 'all', riskLevel: 'watch' };
+
+/** How many filters differ from the defaults, plus reset and undo. */
+export function useFilters() {
+  const m = useMarket();
+  const current = { metric: m.metric, rangeId: m.rangeId, region: m.region, sector: m.sector, weatherType: m.weatherType, transportMode: m.transportMode, riskLevel: m.riskLevel };
+  const active = Object.keys(FILTER_DEFAULTS).filter((k) => current[k] !== FILTER_DEFAULTS[k]).length;
+  const apply = (v) => {
+    m.setMetric(v.metric); m.setRange(v.rangeId); m.setRegion(v.region); m.setSector(v.sector);
+    m.setWeatherType(v.weatherType); m.setTransportMode(v.transportMode); m.setRiskLevel(v.riskLevel);
+  };
+  return { active, current, reset: () => apply(FILTER_DEFAULTS), restore: apply };
+}
+
+function ResetFilters() {
+  const { active, current, reset, restore } = useFilters();
+  const [undo, setUndo] = useState(null); // filters as they were before the last reset
+  useEffect(() => {
+    if (!undo) return undefined;
+    const t = setTimeout(() => setUndo(null), 10000);
+    return () => clearTimeout(t);
+  }, [undo]);
+  // Changing a filter by hand after a reset drops the undo offer.
+  useEffect(() => { if (undo && active > 0) setUndo(null); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (undo) {
+    return (
+      <div className="flex items-center justify-between gap-2 border-b border-line bg-accent/10 px-4 py-2 text-xs text-fg" role="status">
+        <span>Filters reset.</span>
+        <button type="button" className="btn h-8 text-xs" onClick={() => { restore(undo); setUndo(null); }}>
+          <Undo2 size={13} aria-hidden="true" /> Undo
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 text-xs text-muted">
+      <span>{active ? `${active} filter${active > 1 ? 's' : ''} on` : 'No filters on: showing everything'}</span>
+      <button type="button" className="btn h-8 text-xs" disabled={!active} onClick={() => { setUndo(current); reset(); }}>
+        <RotateCcw size={13} aria-hidden="true" /> Reset all
+      </button>
+    </div>
+  );
+}
 
 const METRIC_ICONS = { growth: TrendingUp, spending: ShoppingBag, stock: LineChart, inflation: Flame, demand: Gauge };
 
@@ -219,7 +264,10 @@ export default function FilterBar({ open, onClose }) {
           <span className="card-title">Filters</span>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close filters"><X size={15} /></button>
         </div>
-        <div className="h-[calc(100%-3.25rem)]">{body}</div>
+        <div className="flex h-[calc(100%-3.25rem)] flex-col">
+          <ResetFilters />
+          <div className="min-h-0 flex-1">{body}</div>
+        </div>
       </div>
     </div>
   );
