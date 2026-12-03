@@ -30,7 +30,7 @@ export const GUIDES = [
     id: 'weather',
     title: 'See how weather moves prices',
     why: 'Know early when a storm or drought may change prices.',
-    steps: ['Open the Weather tab.', 'Each card shows an event, its impact score and what may move.', 'Check the commodity board for prices like wheat, rice and oil.', 'Turn on the weather layer on the map to see where it is.'],
+    steps: ['Open the Weather tab.', 'Each card shows an event, its impact score and what may move.', 'Check the commodity board for prices like wheat, rice and oil.', 'On the Live map tab, switch to “Weather map” to see temperature, rain, wind and storms.'],
     to: '/app/weather/',
     cta: 'Open Weather',
     alt: 'The Weather tab with weather event cards and impact scores.',

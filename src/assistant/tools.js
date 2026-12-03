@@ -64,7 +64,7 @@ export function makeToolHandlers(getCtx) {
       const counts = c.activeAlerts.reduce((m, a) => ({ ...m, [a.severity]: (m[a.severity] || 0) + 1 }), {});
       return {
         tab: c.tab,
-        map: { metric: METRICS[c.metric].label, sector: c.sector, region: c.region, range: c.range.label, weather_layer: c.weatherOn, logistics_layer: c.avoidOn, live: c.isLive, replay_date: c.isLive ? null : tickDate(viewTick(c), c.sim.tick) },
+        map: { metric: METRICS[c.metric].label, sector: c.sector, region: c.region, range: c.range.label, weather_layer: c.mapView !== 'main', map_view: c.mapView, logistics_layer: c.avoidOn, live: c.isLive, replay_date: c.isLive ? null : tickDate(viewTick(c), c.sim.tick) },
         filters: { weather_type: c.weatherType, transport_mode: c.transportMode, route_risk_level: c.riskLevel },
         selection: c.selection,
         market_status: c.syncStatus === 'synced' ? 'live, shared with the alert server' : c.syncStatus === 'scenario' ? 'scenario (changed with the Scenario lab on this device)' : 'simulated on this device',
@@ -207,7 +207,7 @@ export function makeToolHandlers(getCtx) {
       if (input.sector) { c.setSector(input.sector); done.push(`sector: ${input.sector === 'all' ? 'all' : SECTOR_BY_ID[input.sector].name}`); }
       if (input.region) { c.setRegion(input.region); done.push(`region: ${input.region}`); }
       if (input.range) { c.setRange(input.range); done.push(`time range: ${input.range}`); }
-      if (input.weather_layer != null) { c.setWeatherOn(input.weather_layer); done.push(`weather layer ${input.weather_layer ? 'on' : 'off'}`); }
+      if (input.weather_layer != null) { c.setMapView((v) => (input.weather_layer ? (v === 'split' ? v : 'weather') : 'main')); done.push(input.weather_layer ? 'showing the Weather map' : 'showing the Main map'); }
       if (input.logistics_layer != null) { c.setAvoidOn(input.logistics_layer); done.push(`logistics layer ${input.logistics_layer ? 'on' : 'off'}`); }
       if (input.weather_type) { c.setWeatherType(input.weather_type); done.push(`weather type: ${input.weather_type}`); }
       if (input.country) {

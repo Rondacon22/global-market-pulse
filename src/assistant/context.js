@@ -149,7 +149,7 @@ export function runActions(text, handlers) {
         const on = onoff !== 'off';
         // Only switch to the map if no other tag already took the user somewhere.
         const tab = done.length ? undefined : 'overview';
-        if (layer === 'weather') { handlers.open_view({ tab, weather_layer: on }); done.push(`Weather layer ${on ? 'on' : 'off'}`); }
+        if (layer === 'weather') { handlers.open_view({ tab, weather_layer: on }); done.push(on ? 'Opened the Weather map' : 'Showing the Main map'); }
         if (layer === 'logistics') { handlers.open_view({ tab, logistics_layer: on }); done.push(`Logistics layer ${on ? 'on' : 'off'}`); }
       } else if (name === 'metric' && METRICS[arg.toLowerCase()]) {
         handlers.open_view({ tab: 'overview', metric: arg.toLowerCase() });

@@ -29,7 +29,7 @@ export const TOUR = {
   skip: 'Skip tour',
   stepOf: (i, n) => `Step ${i} of ${n}`,
   steps: [
-    { target: 'map', title: 'This is the live map', text: 'Each country’s colour shows how its market is doing. Tap one for details.' },
+    { target: 'map', title: 'This is the live map', text: 'Each country’s colour shows how its market is doing. Tap one for details. Switch to “Weather map” above it to see temperature, rain and storms.' },
     { target: 'tabs', title: 'Everything has a tab', text: 'Switch between the map, weather, routes, alerts and more.' },
     { target: 'search', title: 'Find anything fast', text: 'Search for any country, city or sector. On a computer, press / to jump here.' },
     { target: 'watchlist', title: 'Your watchlist', text: 'Star countries you care about. They appear here, and alerts can follow only them.' },
@@ -66,7 +66,8 @@ export const PERMISSION = {
 
 /** Short “?” tips on harder features (card title → tip). */
 export const TIPS = {
-  map: 'Colours compare countries. Green is better, red is worse. Pulsing rings mean fast change.',
+  map: 'Colours compare countries. Green is better, red is worse. Pulsing rings mean fast change. Weather is on the Weather map.',
+  weatherMap: 'Pick one layer at a time: temperature, rain, wind or clouds. Outlined areas are severe weather; dashed means forecast. Point at the map (or tap it) to read the values there.',
   alertFeed: 'Green = Watch, amber = Warning, red = Critical. Tap an alert to see where it happened.',
   weather: 'Impact score from 0 to 10: Low, Medium, High or Severe. It estimates how much prices may move.',
   routeCompare: 'Delay risk is the chance your shipment is late. Routes to avoid pass through storms, strikes or closures.',

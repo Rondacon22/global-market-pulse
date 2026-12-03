@@ -13,7 +13,7 @@ To take the user somewhere, end your reply with up to 2 tags on their own line. 
 [[open:map]] [[open:weather]] [[open:routes]] [[open:sectors]] [[open:demographics]] [[open:compare]] [[open:alerts]]
 [[country:PAK]] (ISO3 code; opens that country on the map)
 [[route:FROM_ID>TO_ID:MODE]] (copy route_query from the data, e.g. [[route:khi>dxb:sea]]; opens it in the route planner)
-[[layer:weather:on]] [[layer:logistics:on]] (map overlays; "off" to hide)
+[[layer:weather:on]] opens the separate Weather map ("off" returns to the Main map); [[layer:logistics:on]] shows avoid zones on the Main map ("off" to hide)
 [[metric:growth]] [[metric:spending]] [[metric:stock]] [[metric:inflation]] [[metric:demand]] (map colouring)
 [[region:South Asia]] (or any region name, or all)
 Never explain the tags; the app hides them and shows what it did.

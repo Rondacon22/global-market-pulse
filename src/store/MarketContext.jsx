@@ -44,7 +44,8 @@ export function MarketProvider({ children }) {
     try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch { return 'dark'; }
   });
   const [palette, setPalette] = useState(() => load('palette', 'standard'));
-  const [weatherOn, setWeatherOn] = useState(() => load('weatherOn', true));
+  // Which map the Live map tab shows: 'main', 'weather' or 'split' (side by side, wide screens only).
+  const [mapView, setMapView] = useState(() => load('mapView', 'main'));
   const [avoidOn, setAvoidOn] = useState(() => load('avoidOn', false));
   const [weatherType, setWeatherType] = useState('all'); // filter: weather event type
   const [transportMode, setTransportMode] = useState('all'); // filter: transport mode
@@ -88,7 +89,7 @@ export function MarketProvider({ children }) {
   // Persist preferences.
   useEffect(() => save('theme', theme), [theme]);
   useEffect(() => save('palette', palette), [palette]);
-  useEffect(() => save('weatherOn', weatherOn), [weatherOn]);
+  useEffect(() => save('mapView', mapView), [mapView]);
   useEffect(() => save('avoidOn', avoidOn), [avoidOn]);
   useEffect(() => save('savedRoutes', savedRoutes), [savedRoutes]);
   useEffect(() => save('plannerQuery', plannerQuery), [plannerQuery]);
@@ -323,7 +324,7 @@ export function MarketProvider({ children }) {
     if (!sc) return;
     const ev = sim.injectWeather(sc);
     if (syncRef.current === 'synced') setSyncStatus('scenario');
-    setWeatherOn(true);
+    setMapView((v) => (v === 'split' ? v : 'weather'));
     localStep();
     setSelection({ type: 'weather', id: ev.id });
     setFlyTo({ type: 'weather', id: ev.id, nonce: Date.now() });
@@ -399,7 +400,7 @@ export function MarketProvider({ children }) {
     toasts, dismissToast: (id) => setToasts((t) => t.filter((x) => x.toastId !== id)),
     unread, markRead: () => setUnread(0),
     refreshMs, setRefreshMs, nextRefreshAt, livePaused, setLivePaused, refreshNow: doRefresh, lastUpdated,
-    injectShock, injectWeather, weatherOn, setWeatherOn,
+    injectShock, injectWeather, mapView, setMapView,
     injectDisruption, avoidOn, setAvoidOn, weatherType, setWeatherType, transportMode, setTransportMode, riskLevel, setRiskLevel,
     savedRoutes, saveRoute, removeRoute, plannerQuery, setPlannerQuery, openAlert,
     assistantOpen, setAssistantOpen,
