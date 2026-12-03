@@ -1,5 +1,5 @@
 /* Global Market Pulse service worker: makes the app installable and handles notifications. */
-const CACHE = 'gmp-shell-v4';
+const CACHE = 'gmp-shell-v5';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])).catch(() => {}));
@@ -33,6 +33,17 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
+  // Owner notifications (new contact message) open a website page such as the inbox.
+  if (data.url) {
+    const target = `${self.registration.scope}${data.url}`;
+    event.waitUntil((async () => {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = all.find((c) => c.url.startsWith(target));
+      if (open) return open.focus();
+      return self.clients.openWindow(target);
+    })());
+    return;
+  }
   const hash = data.iso3 ? `#country-${data.iso3}` : data.tab ? `#${data.tab}` : '';
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -56,13 +67,13 @@ self.addEventListener('notificationclick', (event) => {
 const isSafari = /Safari/.test(self.navigator.userAgent) && !/Chrome|Chromium|Edg|Firefox/.test(self.navigator.userAgent);
 
 // Push from the alert server (works while the app is closed).
-// Payload: { title, body, tag, iso3, tab, severity, vibrate, time }
+// Payload: { title, body, tag, iso3, tab, severity, vibrate, time, url? } (url: owner notifications)
 self.addEventListener('push', (event) => {
   let p = {};
   try { p = event.data ? event.data.json() : {}; } catch { p = { body: event.data && event.data.text() }; }
   event.waitUntil((async () => {
     // The open app already shows this alert as an in-app card; avoid a duplicate system banner.
-    if (!isSafari && p.tag !== 'gmp-test') {
+    if (!isSafari && p.tag !== 'gmp-test' && !p.url) {
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       if (all.some((c) => c.focused && c.visibilityState === 'visible')) return;
     }
@@ -75,7 +86,7 @@ self.addEventListener('push', (event) => {
       requireInteraction: p.severity === 'critical',
       vibrate: p.vibrate ? [180, 80, 180] : undefined,
       timestamp: p.time || Date.now(),
-      data: { iso3: p.iso3, tab: p.tab },
+      data: { iso3: p.iso3, tab: p.tab, url: p.url },
     });
   })());
 });

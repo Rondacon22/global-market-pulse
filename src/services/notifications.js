@@ -145,7 +145,7 @@ export function pushSupported() {
   return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
 }
 
-function b64urlToBytes(b64) {
+export function b64urlToBytes(b64) {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
@@ -189,7 +189,11 @@ export async function syncPushSubscription({ server, vapidPublicKey, enabled, pr
   if (!enabled || permission() !== 'granted') {
     if (sub) {
       try { await postJson(`${server}/api/unsubscribe`, { endpoint: sub.endpoint }); } catch { /* ignore */ }
-      try { await sub.unsubscribe(); } catch { /* ignore */ }
+      // The site owner may use the same browser address for new-message notifications
+      // (turned on in the inbox); keep it alive in that case.
+      let ownerAlerts = false;
+      try { ownerAlerts = localStorage.getItem('gmp:ownerAlerts') === '1'; } catch { /* private mode */ }
+      if (!ownerAlerts) { try { await sub.unsubscribe(); } catch { /* ignore */ } }
     }
     await rememberPushConfig(null);
     return 'off';
@@ -197,6 +201,7 @@ export async function syncPushSubscription({ server, vapidPublicKey, enabled, pr
 
   try {
     if (sub && !sameKey(sub.options?.applicationServerKey, vapidPublicKey)) {
+      // (Same server key is used for owner notifications, so this only happens after a key change.)
       await sub.unsubscribe();
       sub = null;
     }

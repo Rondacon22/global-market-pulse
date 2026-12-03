@@ -36,7 +36,7 @@ export const PAGES = {
   '/contact': {
     label: 'Contact',
     title: 'Contact — Send us a message | Global Market Pulse',
-    description: 'Questions, feedback or partnership ideas? Send a message through the contact form and we will reply by email.',
+    description: 'Questions, feedback or partnership ideas? Send a message through the contact form and we will reply by email or WhatsApp, as soon as possible.',
   },
   '/help': {
     label: 'Help',

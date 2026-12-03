@@ -303,7 +303,17 @@ export class Market extends DurableObject {
 
     if (req.method === 'POST' && pathname === '/api/ping') return json({ ok: true });
 
-    const inbox = await handleInbox(this.sql, req, pathname);
+    const inbox = await handleInbox(this.sql, req, pathname, {
+      checkEndpoint: (endpoint) => {
+        try {
+          const u = new URL(endpoint);
+          if (this.env.DEV_ALLOW_ANY_ENDPOINT === '1') return null;
+          return u.protocol === 'https:' && PUSH_HOSTS.some((re) => re.test(u.hostname)) ? null : 'This browser’s notification service is not supported.';
+        } catch { return 'This browser did not provide a valid notification address.'; }
+      },
+      push: async (subscription, payload) => sendPush(subscription, payload, await this.vapidKeys(), { urgency: 'high', ttl: 86400 }),
+      vapidPublicKey: async () => (await this.vapidKeys()).publicKey,
+    });
     if (inbox) return inbox;
 
     // Internal (Worker → Durable Object only): rate limits for the AI assistant.

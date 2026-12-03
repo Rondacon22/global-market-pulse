@@ -99,7 +99,7 @@ export default function Contact() {
 
   return (
     <>
-      <PageHero crumb="Contact" eyebrow="Contact" title="Send us a message." intro="Questions, feedback, a bug or an idea for a partnership: write to us and we’ll reply by email." />
+      <PageHero crumb="Contact" eyebrow="Contact" title="Send us a message." intro="Questions, feedback, a bug or an idea for a partnership: write to us and we’ll reply by email or WhatsApp, as soon as possible." />
       <section className="s-section bg-white">
         <div className="s-container grid grid-cols-12 gap-y-12 lg:gap-x-16">
           <div className="col-span-12 lg:col-span-7">
@@ -109,8 +109,8 @@ export default function Contact() {
                 <h2 className="s-h3 mt-6 text-ink">Thank you, {v.name.trim().split(' ')[0]}. Your message is on its way.</h2>
                 <p className="s-body mt-4 text-lg">
                   {v.method === 'whatsapp'
-                    ? <>We’ll message you on WhatsApp at <b className="text-ink">{formatPhone(normalizePhone(v.cc, v.phone))}</b>, usually within two working days.</>
-                    : <>We’ll reply to <b className="text-ink">{v.email.trim()}</b>, usually within two working days.</>}
+                    ? <>We’ll message you on WhatsApp at <b className="text-ink">{formatPhone(normalizePhone(v.cc, v.phone))}</b>, as soon as possible.</>
+                    : <>We’ll reply to <b className="text-ink">{v.email.trim()}</b>, as soon as possible.</>}
                 </p>
                 <div className="mt-8 flex flex-col gap-4 sm:flex-row">
                   <Link to="/app" className="s-btn s-btn-primary">Back to the dashboard <ArrowRight size={18} aria-hidden="true" /></Link>
@@ -176,7 +176,7 @@ export default function Contact() {
           </div>
           <aside className="col-span-12 space-y-6 lg:col-span-4 lg:col-start-9" aria-label="Before you write">
             {[
-              { icon: Clock, title: 'Reply time', text: 'Usually within two working days.' },
+              { icon: Clock, title: 'Reply time', text: 'We reply as soon as possible.' },
               { icon: LifeBuoy, title: 'Need help right now?', text: 'Open the dashboard and press Ask AI. It knows where everything is.', to: '/app', link: 'Open the dashboard' },
               { icon: MessageSquare, title: 'Common questions', text: 'Data, cost, privacy and phone alerts are covered in the FAQ.', to: '/about#faq', link: 'Read the FAQ' },
             ].map((b) => (

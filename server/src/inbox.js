@@ -7,7 +7,11 @@
  *                         The preferred method's field is required; the other is optional.
  *   POST /api/newsletter  { email, website }
  *   GET  /api/inbox       → { claimed }
- *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe', id?, email? }
+ *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe'
+ *                                  | 'notify_on' | 'notify_off' | 'notify_test', id?, email?, subscription?, endpoint? }
+ *
+ * New contact messages are pushed straight to the owner's devices that turned on
+ * "Notify me on this device" in the inbox (free Web Push; no email or WhatsApp service).
  *
  * The inbox password is chosen by whoever opens /inbox first (the site owner, right
  * after deploying). It is stored as a salted PBKDF2-SHA-256 hash, never in plain text.
@@ -57,11 +61,18 @@ export function initInboxTables(sql) {
   // The WhatsApp Business API integration was removed: drop its tables and data.
   ['wa_clicks', 'wa_users', 'wa_log', 'wa_seen'].forEach((t) => sql.exec(`DROP TABLE IF EXISTS ${t}`));
   sql.exec(`CREATE TABLE IF NOT EXISTS newsletter (email TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS owner_push (endpoint TEXT PRIMARY KEY, sub TEXT NOT NULL, created INTEGER NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS owner (k TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL)`);
 }
 
-/** Returns a Response if `pathname` is one of ours, otherwise null. */
-export async function handleInbox(sql, req, pathname) {
+const MAX_OWNER_DEVICES = 10;
+const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/**
+ * Returns a Response if `pathname` is one of ours, otherwise null.
+ * hooks: { checkEndpoint(url) → error|null, push(subscription, payload) → { ok, gone }, vapidPublicKey() }
+ */
+export async function handleInbox(sql, req, pathname, hooks = {}) {
   if (!['/api/contact', '/api/newsletter', '/api/inbox'].includes(pathname)) return null;
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
   const now = Date.now();
@@ -99,7 +110,15 @@ export async function handleInbox(sql, req, pathname) {
     if (message.length < 10) errors.message = 'Please write a message of at least 10 characters.';
     if (Object.keys(errors).length) return json({ error: 'Please check the highlighted fields.', fields: errors }, 400);
     if (overLimit('contact', CONTACT_PER_IP_PER_HOUR)) return json({ error: 'Too many messages from this network. Please try again in an hour.' }, 429);
-    sql.exec('INSERT INTO messages (created, name, email, phone, contact_method, topic, body) VALUES (?, ?, ?, ?, ?, ?, ?)', now, name, email, phone || '', method, topic, message);
+    const id = sql.exec('INSERT INTO messages (created, name, email, phone, contact_method, topic, body) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id', now, name, email, phone || '', method, topic, message).one().id;
+    // Tell the owner straight away. A failed notification never fails the message.
+    const how = method === 'whatsapp' ? `WhatsApp +${phone}` : `email ${email}`;
+    await notifyOwner(sql, hooks, {
+      title: `✉️ New message from ${short(name, 40)}`,
+      body: `${topic} · reply by ${how}\n${short(message.replace(/\s+/g, ' '), 140)}`,
+      tag: `gmp-inbox-${id}`,
+      url: 'inbox/',
+    });
     sql.exec('DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)', MAX_MESSAGES);
     return json({ ok: true });
   }
@@ -128,6 +147,22 @@ export async function handleInbox(sql, req, pathname) {
     if (!sameString(await hashPassword(password, unb64(row.salt)), row.hash)) return json({ error: 'Wrong password.' }, 401);
   }
 
+  if (body.action === 'notify_on') {
+    const sub = body.subscription;
+    const err = !sub || typeof sub.endpoint !== 'string' || sub.endpoint.length > 1024 || typeof sub.keys?.p256dh !== 'string' || typeof sub.keys?.auth !== 'string'
+      ? 'This browser did not provide a valid notification address.'
+      : hooks.checkEndpoint?.(sub.endpoint);
+    if (err) return json({ error: err }, 400);
+    const exists = sql.exec('SELECT 1 FROM owner_push WHERE endpoint = ?', sub.endpoint).toArray().length;
+    if (!exists && sql.exec('SELECT COUNT(*) AS n FROM owner_push').one().n >= MAX_OWNER_DEVICES) return json({ error: `You can turn this on for up to ${MAX_OWNER_DEVICES} devices. Turn it off on one first.` }, 400);
+    const clean = { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } };
+    sql.exec('INSERT OR REPLACE INTO owner_push (endpoint, sub, created) VALUES (?, ?, ?)', sub.endpoint, JSON.stringify(clean), now);
+  }
+  if (body.action === 'notify_off' && typeof body.endpoint === 'string') sql.exec('DELETE FROM owner_push WHERE endpoint = ?', body.endpoint);
+  let tested = null;
+  if (body.action === 'notify_test') {
+    tested = await notifyOwner(sql, hooks, { title: '✉️ Test: new messages will look like this', body: 'Contact form notifications are working on this device.', tag: 'gmp-inbox-test', url: 'inbox/' }, body.endpoint);
+  }
   if (body.action === 'delete' && Number.isInteger(body.id)) sql.exec('DELETE FROM messages WHERE id = ?', body.id);
   if (body.action === 'unsubscribe' && typeof body.email === 'string') sql.exec('DELETE FROM newsletter WHERE email = ?', body.email.toLowerCase());
 
@@ -135,5 +170,25 @@ export async function handleInbox(sql, req, pathname) {
     ok: true,
     messages: sql.exec('SELECT id, created, name, email, phone, contact_method AS contactMethod, topic, body FROM messages ORDER BY id DESC LIMIT 200').toArray(),
     subscribers: sql.exec('SELECT email, created FROM newsletter ORDER BY created DESC').toArray(),
+    notify: {
+      devices: sql.exec('SELECT endpoint FROM owner_push').toArray().map((r) => r.endpoint),
+      vapidPublicKey: hooks.vapidPublicKey ? await hooks.vapidPublicKey() : null,
+      tested,
+    },
   });
+}
+
+/** Push a notification to the owner's devices (or one device). Returns how many got it. */
+async function notifyOwner(sql, hooks, payload, onlyEndpoint) {
+  if (!hooks.push) return 0;
+  const rows = sql.exec('SELECT endpoint, sub FROM owner_push').toArray().filter((r) => !onlyEndpoint || r.endpoint === onlyEndpoint);
+  let sent = 0;
+  await Promise.all(rows.map(async (r) => {
+    try {
+      const res = await hooks.push(JSON.parse(r.sub), { ...payload, time: Date.now() });
+      if (res.gone) sql.exec('DELETE FROM owner_push WHERE endpoint = ?', r.endpoint);
+      if (res.ok) sent += 1;
+    } catch (e) { console.warn('owner push', e.message); }
+  }));
+  return sent;
 }
