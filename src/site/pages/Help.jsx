@@ -121,7 +121,7 @@ export default function Help() {
           <div className="col-span-12 lg:col-span-4">
             <p className="s-eyebrow">FAQ</p>
             <h2 id="help-faq" className="s-h2 mt-4 text-ink">Common questions.</h2>
-            <p className="s-body mt-6">Still stuck? <Link to="/contact" className="s-link">Contact us</Link>, or use the WhatsApp button.</p>
+            <p className="s-body mt-6">Still stuck? <Link to="/contact" className="s-link">Contact us</Link>.</p>
           </div>
           <div className="col-span-12 divide-y divide-stone rounded-2xl bg-white ring-1 ring-stone lg:col-span-8">
             {FAQ.map((f, i) => (

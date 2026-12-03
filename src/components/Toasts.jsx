@@ -4,7 +4,6 @@ import { useMarket } from '../store/MarketContext';
 import { fmtChange } from '../engine/alertEngine';
 import { SeverityBadge } from './ui';
 import { alertFlag, CategoryBadge } from './AlertPanel';
-import { whatsappEnabled } from '../whatsapp/whatsapp';
 
 function AutoDismiss({ id, onDismiss }) {
   useEffect(() => {
@@ -17,7 +16,7 @@ function AutoDismiss({ id, onDismiss }) {
 export default function Toasts() {
   const { toasts, dismissToast, openAlert } = useMarket();
   return (
-    <div className={`pointer-events-none fixed ${whatsappEnabled() ? 'bottom-24' : 'bottom-4'} right-4 z-[1500] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2`} aria-live="polite">
+    <div className={`pointer-events-none fixed bottom-4 right-4 z-[1500] flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2`} aria-live="polite">
       {toasts.map((t) => {
         const ring = { critical: 'ring-down/50', warning: 'ring-warn/50', watch: 'ring-up/40' }[t.severity];
         return (

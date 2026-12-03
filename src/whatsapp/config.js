@@ -5,7 +5,6 @@
  *    e.g. 923001234567. While it is empty, every WhatsApp button stays hidden.
  *    VITE_WHATSAPP_NUMBER (a GitHub Actions variable) overrides it.
  *  - hours: when replies are fast. Outside them the button shows replyNote.
- *  - hiddenOn: paths where the floating button is not shown.
  */
 const env = import.meta.env || {};
 
@@ -24,7 +23,6 @@ export const WHATSAPP = {
     label: 'Mon–Fri, 9:00–18:00 Pakistan time',
   },
   replyWithinHours: 12,
-  hiddenOn: ['/inbox'],
 };
 
 export const whatsappEnabled = () => WHATSAPP.number.length >= 8;
