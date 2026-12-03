@@ -1,5 +1,4 @@
 import { TIPS, EMPTY } from '../onboarding/content';
-import { WhatsAppIconLink } from '../whatsapp/WhatsApp';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { ArrowLeftRight, Route as RouteIcon, Star, X, ShieldAlert, Trophy, Clock, Ruler, DollarSign, AlertTriangle, Bookmark, CloudSun } from 'lucide-react';
@@ -240,7 +239,6 @@ function SavedRoutes({ current }) {
       icon={Bookmark}
       actions={(
         <span className="flex items-center gap-1.5">
-          <WhatsAppIconLink message={`Hi, I need help with the route ${NODE_BY_ID[current.from]?.name} → ${NODE_BY_ID[current.to]?.name} (${current.mode}) in Global Market Pulse.`} label="Ask about this route on WhatsApp" />
           <button type="button" className="chip" disabled={isSaved} onClick={() => saveRoute(current)} title="Save the route shown in the planner">
             <Star size={11} className={isSaved ? 'fill-warn text-warn' : ''} /> {isSaved ? 'Saved' : 'Save current'}
           </button>

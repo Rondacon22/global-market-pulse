@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Lock, Trash2, Mail, RefreshCw, LogOut } from 'lucide-react';
 import { postServer } from '../ui';
 import { DATA_CONFIG } from '../../services/config';
-import { WhatsAppIcon } from '../../whatsapp/WhatsApp';
+import { WhatsAppIcon } from '../WhatsAppIcon';
 import { formatPhone } from '../../utils/phone';
 
 /** Private page for the site owner: contact messages and newsletter sign-ups. */

@@ -2,9 +2,7 @@ import { useRef, useState } from 'react';
 import { CheckCircle2, Clock, MessageSquare, LifeBuoy, ArrowRight, Mail, Plus, X } from 'lucide-react';
 import { Link } from '../router';
 import { PageHero, postServer } from '../ui';
-import { ChatOnWhatsApp } from '../../whatsapp/WhatsApp';
-import { whatsappEnabled } from '../../whatsapp/whatsapp';
-import { WhatsAppIcon } from '../../whatsapp/WhatsApp';
+import { WhatsAppIcon } from '../WhatsAppIcon';
 import { COUNTRY_CODES, normalizePhone, formatPhone } from '../../utils/phone';
 
 const TOPICS = ['General question', 'Using the dashboard', 'Data & methodology', 'Partnership', 'Bug report', 'Other'];
@@ -116,7 +114,6 @@ export default function Contact() {
                 </p>
                 <div className="mt-8 flex flex-col gap-4 sm:flex-row">
                   <Link to="/app" className="s-btn s-btn-primary">Back to the dashboard <ArrowRight size={18} aria-hidden="true" /></Link>
-                  <ChatOnWhatsApp variant="outline" showNote={false} label="Follow up on WhatsApp" message={`Hi, I just sent a message through the contact form about “${v.topic}”.`} className="text-ink" />
                   <button type="button" className="s-btn s-btn-ghost" onClick={() => { setV(EMPTY_FORM); setStatus({ state: 'idle', error: '' }); }}>Send another message</button>
                 </div>
               </div>
@@ -178,13 +175,6 @@ export default function Contact() {
             )}
           </div>
           <aside className="col-span-12 space-y-6 lg:col-span-4 lg:col-start-9" aria-label="Before you write">
-            {whatsappEnabled() && (
-              <div className="rounded-2xl bg-[#ECFDF3] p-6 ring-1 ring-[#A7F3C4]">
-                <h2 className="font-semibold text-ink">Prefer WhatsApp?</h2>
-                <p className="s-body mt-1">Message us directly on WhatsApp. A person replies Monday to Friday, 9:00–18:00 Pakistan time.</p>
-                <ChatOnWhatsApp className="mt-4 text-slate" message="Hi Global Market Pulse, I’d like to get in touch." />
-              </div>
-            )}
             {[
               { icon: Clock, title: 'Reply time', text: 'Usually within two working days.' },
               { icon: LifeBuoy, title: 'Need help right now?', text: 'Open the dashboard and press Ask AI. It knows where everything is.', to: '/app', link: 'Open the dashboard' },

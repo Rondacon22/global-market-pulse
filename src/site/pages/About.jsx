@@ -71,7 +71,7 @@ export default function About() {
               ['In your browser', 'Your watchlist, theme, saved routes and settings. You can clear them by clearing site data.'],
               ['On the alert server, only if you turn on phone alerts', 'Your device’s push address, your alert rules and saved routes. Turn phone alerts off to delete them.'],
               ['When you write to us', 'Your name, message, and the email and/or WhatsApp number you give us, used only to reply in the way you chose. Newsletter emails are used only for product updates.'],
-              ['WhatsApp', 'The WhatsApp buttons simply open WhatsApp, where Meta’s privacy policy applies. We don’t count or track clicks, and no automated messages are sent: a person replies from our own WhatsApp.'],
+              ['WhatsApp', 'If you choose WhatsApp on the contact form, a person messages you from our own WhatsApp, where Meta’s privacy policy applies. No automated messages are sent.'],
               ['The AI assistant', 'Your question and a small snapshot of the data on screen are sent to the model to answer it. They are not stored.'],
               ['Never', 'No accounts, no advertising, no tracking cookies.'],
             ].map(([t, d]) => (

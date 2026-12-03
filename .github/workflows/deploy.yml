@@ -80,8 +80,6 @@ jobs:
         env:
           # Pages live at /global-market-pulse/, so asset and page URLs need that prefix.
           VITE_BASE: /${{ github.event.repository.name }}/
-          # WhatsApp click-to-chat number (repository variable; optional, overrides src/whatsapp/config.js).
-          VITE_WHATSAPP_NUMBER: ${{ vars.WHATSAPP_NUMBER }}
           # Fall back to the known server address if this run's server step was skipped or failed.
           VITE_ALERT_SERVER: ${{ needs.server.outputs.url || 'https://gmp-alerts.rameen-malik22.workers.dev' }}
       - uses: actions/configure-pages@v5

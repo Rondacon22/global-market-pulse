@@ -134,7 +134,7 @@ export const FAQ = [
   },
   {
     q: 'Can I reach you on WhatsApp?',
-    a: 'Yes. Choose WhatsApp as your contact method on the contact form and we’ll message you, or use “Chat on WhatsApp” on the contact page. A person replies Monday to Friday, 9:00–18:00 Pakistan time.',
+    a: 'Yes. On the contact form, choose WhatsApp as your contact method and add your number, and we’ll message you. A person replies Monday to Friday, 9:00–18:00 Pakistan time.',
   },
   {
     q: 'What do you do with my data?',
