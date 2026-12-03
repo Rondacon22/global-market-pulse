@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TrendingUp, ShoppingBag, LineChart, Flame, Gauge, Globe2, X, Zap, Eye, Smartphone, ChevronRight, CloudLightning, Truck } from 'lucide-react';
 import { notifyStatus } from './PhoneAlerts';
 import { useMarket } from '../store/MarketContext';
@@ -167,23 +167,60 @@ export default function FilterBar({ open, onClose }) {
     </div>
   );
 
+  // Slide-out drawer on every screen size (like the phone app). Stays mounted briefly
+  // after closing so it can slide back out.
+  const [shown, setShown] = useState(open);
+  const panel = useRef(null);
+  const opener = useRef(null);
+  useEffect(() => {
+    if (open) {
+      opener.current = document.activeElement;
+      setShown(true);
+      return undefined;
+    }
+    const t = setTimeout(() => setShown(false), 260);
+    opener.current?.focus?.();
+    return () => clearTimeout(t);
+  }, [open]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const t = setTimeout(() => panel.current?.querySelector('button')?.focus(), 60);
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'Tab' && panel.current) {
+        const f = panel.current.querySelectorAll('button, select, input, [tabindex="0"]');
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { clearTimeout(t); document.removeEventListener('keydown', onKey); };
+  }, [open, onClose]);
+  if (!shown && !open) return null;
+  const visible = open && shown;
   return (
-    <>
-      <aside className="hidden w-64 shrink-0 border-r border-line bg-panel/60 lg:block">
-        <div className="sticky top-14 h-[calc(100vh-3.5rem)]">{body}</div>
-      </aside>
-      {open && (
-        <div className="fixed inset-0 z-[1400] lg:hidden">
-          <button type="button" className="absolute inset-0 bg-black/50" onClick={onClose} aria-label="Close filters" />
-          <div className="absolute inset-y-0 left-0 w-[86%] max-w-xs border-r border-line bg-panel shadow-2xl animate-fadeUp">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <span className="card-title">Filters</span>
-              <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={15} /></button>
-            </div>
-            <div className="h-[calc(100%-3.25rem)]">{body}</div>
-          </div>
+    <div className="fixed inset-0 z-[1400]">
+      <button
+        type="button"
+        tabIndex={-1}
+        className={`absolute inset-0 bg-black/50 transition-opacity duration-200 motion-reduce:transition-none ${visible ? 'opacity-100' : 'opacity-0'}`}
+        onClick={onClose}
+        aria-label="Close filters"
+      />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Filters"
+        className={`absolute inset-y-0 left-0 w-[86%] max-w-xs border-r border-line bg-panel shadow-2xl transition-transform duration-[250ms] ease-out motion-reduce:transition-none sm:max-w-sm ${visible ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className="flex items-center justify-between border-b border-line px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <span className="card-title">Filters</span>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close filters"><X size={15} /></button>
         </div>
-      )}
-    </>
+        <div className="h-[calc(100%-3.25rem)]">{body}</div>
+      </div>
+    </div>
   );
 }

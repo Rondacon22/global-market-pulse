@@ -128,8 +128,8 @@ export default function Header({ onToggleFilters }) {
   return (
     <header className="sticky top-[env(safe-area-inset-top,0px)] z-[1100] border-b border-line bg-page/85 backdrop-blur-md">
       <div className="flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
-        <button type="button" className="icon-btn lg:hidden" onClick={onToggleFilters} aria-label="Open filters">
-          <SlidersHorizontal size={15} />
+        <button type="button" className="icon-btn lg:w-auto lg:gap-1.5 lg:px-3 lg:text-sm lg:font-semibold" onClick={onToggleFilters} aria-label="Open filters" title="Filters: map metric, region, time range and more">
+          <SlidersHorizontal size={15} /><span className="hidden lg:inline">Filters</span>
         </button>
         <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg" aria-label="Global Market Pulse, home page">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-accent/30 to-accent/5 ring-1 ring-accent/40">
