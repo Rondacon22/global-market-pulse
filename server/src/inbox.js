@@ -2,16 +2,18 @@
  * Contact form, newsletter sign-ups and the owner's private inbox.
  * Everything lives in the Market Durable Object's SQLite storage (free plan).
  *
- *   POST /api/contact     { name, email, topic, message, website }  (website = honeypot)
+ *   POST /api/contact     { name, contactMethod: 'email'|'whatsapp', email?, phone?: { cc, number },
+ *                           topic, message, website }  (website = honeypot)
+ *                         The preferred method's field is required; the other is optional.
  *   POST /api/newsletter  { email, website }
  *   GET  /api/inbox       → { claimed }
- *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe' | 'wa_reply' | 'wa_release', id?, email?, wa_id?, text? }
- *   POST /api/wa-click    { source }  anonymous WhatsApp button click count
+ *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe', id?, email? }
  *
  * The inbox password is chosen by whoever opens /inbox first (the site owner, right
  * after deploying). It is stored as a salted PBKDF2-SHA-256 hash, never in plain text.
  */
-import { countClick, inboxWhatsApp } from './whatsapp.js';
+
+import { normalizePhone } from '../../src/utils/phone.js';
 
 const MAX_MESSAGES = 500;
 const MAX_SUBSCRIBERS = 5000;
@@ -48,13 +50,19 @@ function sameString(a, b) {
 
 export function initInboxTables(sql) {
   sql.exec(`CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, topic TEXT NOT NULL, body TEXT NOT NULL)`);
+  // Contact preference (added later; older rows default to email).
+  const cols = sql.exec('PRAGMA table_info(messages)').toArray().map((c) => c.name);
+  if (!cols.includes('contact_method')) sql.exec(`ALTER TABLE messages ADD COLUMN contact_method TEXT NOT NULL DEFAULT 'email'`);
+  if (!cols.includes('phone')) sql.exec(`ALTER TABLE messages ADD COLUMN phone TEXT NOT NULL DEFAULT ''`);
+  // The WhatsApp Business API integration was removed: drop its tables and data.
+  ['wa_clicks', 'wa_users', 'wa_log', 'wa_seen'].forEach((t) => sql.exec(`DROP TABLE IF EXISTS ${t}`));
   sql.exec(`CREATE TABLE IF NOT EXISTS newsletter (email TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS owner (k TEXT PRIMARY KEY, salt TEXT NOT NULL, hash TEXT NOT NULL)`);
 }
 
 /** Returns a Response if `pathname` is one of ours, otherwise null. */
-export async function handleInbox(sql, req, pathname, env = {}) {
-  if (!['/api/contact', '/api/newsletter', '/api/inbox', '/api/wa-click'].includes(pathname)) return null;
+export async function handleInbox(sql, req, pathname) {
+  if (!['/api/contact', '/api/newsletter', '/api/inbox'].includes(pathname)) return null;
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
   const now = Date.now();
   const hour = Math.floor(now / 3_600_000);
@@ -63,8 +71,6 @@ export async function handleInbox(sql, req, pathname, env = {}) {
     const n = sql.exec('INSERT INTO quota (k, n, exp) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n', `${kind}:${ip}:${hour}`, (hour + 1) * 3_600_000).one().n;
     return n > limit;
   };
-
-  if (pathname === '/api/wa-click') return req.method === 'POST' ? countClick(sql, req, overLimit) : json({ error: 'method not allowed' }, 405);
 
   if (pathname === '/api/inbox' && req.method === 'GET') {
     return json({ claimed: sql.exec('SELECT COUNT(*) AS n FROM owner').one().n > 0 });
@@ -78,16 +84,22 @@ export async function handleInbox(sql, req, pathname, env = {}) {
     // Bots fill every field, including the hidden one. Pretend it worked.
     if (clean(body.website, 200)) return json({ ok: true });
     const name = clean(body.name, 120);
+    const method = body.contactMethod === 'whatsapp' ? 'whatsapp' : 'email';
     const email = clean(body.email, 254);
+    const rawPhone = body.phone && typeof body.phone === 'object' ? body.phone : {};
+    const phoneTyped = clean(String(rawPhone.number ?? ''), 30);
+    const phone = phoneTyped ? normalizePhone(clean(String(rawPhone.cc ?? ''), 4), phoneTyped) : '';
     const topic = TOPICS.includes(body.topic) ? body.topic : 'Other';
     const message = clean(body.message, 5000);
     const errors = {};
     if (name.length < 2) errors.name = 'Please enter your name.';
-    if (!EMAIL.test(email)) errors.email = 'Please enter a valid email address, like name@example.com.';
+    // The preferred method is required; the other one only has to be valid if filled in.
+    if ((method === 'email' || email) && !EMAIL.test(email)) errors.email = 'Please enter a valid email address, like name@example.com.';
+    if ((method === 'whatsapp' || phoneTyped) && !phone) errors.phone = 'Please enter a valid WhatsApp number.';
     if (message.length < 10) errors.message = 'Please write a message of at least 10 characters.';
     if (Object.keys(errors).length) return json({ error: 'Please check the highlighted fields.', fields: errors }, 400);
     if (overLimit('contact', CONTACT_PER_IP_PER_HOUR)) return json({ error: 'Too many messages from this network. Please try again in an hour.' }, 429);
-    sql.exec('INSERT INTO messages (created, name, email, topic, body) VALUES (?, ?, ?, ?, ?)', now, name, email, topic, message);
+    sql.exec('INSERT INTO messages (created, name, email, phone, contact_method, topic, body) VALUES (?, ?, ?, ?, ?, ?, ?)', now, name, email, phone || '', method, topic, message);
     sql.exec('DELETE FROM messages WHERE id NOT IN (SELECT id FROM messages ORDER BY id DESC LIMIT ?)', MAX_MESSAGES);
     return json({ ok: true });
   }
@@ -121,8 +133,7 @@ export async function handleInbox(sql, req, pathname, env = {}) {
 
   return json({
     ok: true,
-    messages: sql.exec('SELECT id, created, name, email, topic, body FROM messages ORDER BY id DESC LIMIT 200').toArray(),
+    messages: sql.exec('SELECT id, created, name, email, phone, contact_method AS contactMethod, topic, body FROM messages ORDER BY id DESC LIMIT 200').toArray(),
     subscribers: sql.exec('SELECT email, created FROM newsletter ORDER BY created DESC').toArray(),
-    whatsapp: await inboxWhatsApp(env, sql, body),
   });
 }

@@ -217,7 +217,7 @@ export default function SiteLayout({ children }) {
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
       <Footer />
       <SiteSearch open={search} onClose={() => setSearch(false)} />
-      {!WHATSAPP.hiddenOn.includes(path) && <WhatsAppFloat fallbackMessage={messageForPath(path)} source={`site${path}`} />}
+      {!WHATSAPP.hiddenOn.includes(path) && <WhatsAppFloat fallbackMessage={messageForPath(path)} />}
     </div>
   );
 }

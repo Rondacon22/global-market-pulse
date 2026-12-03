@@ -1,6 +1,6 @@
 /**
  * WhatsApp click-to-chat service: link building, context-aware messages,
- * opening WhatsApp, and an anonymous click count.
+ * and the reply-time note. Plain links only: no WhatsApp Business API, no tracking.
  *
  * Uses only Meta's official link format https://wa.me/<number>?text=<message>.
  * On phones (browser or installed app) wa.me opens the WhatsApp app; on desktop
@@ -10,7 +10,6 @@
 import { useSyncExternalStore } from 'react';
 import { WHATSAPP, whatsappEnabled } from './config';
 import { isOpen } from './hours';
-import { DATA_CONFIG } from '../services/config';
 
 export { whatsappEnabled };
 
@@ -50,25 +49,4 @@ export function messageForPath(path) {
     '/contact': 'Hi Global Market Pulse, I’d like to get in touch.',
   };
   return named[path] || WHATSAPP.defaultMessage;
-}
-
-/* ---------- Opening WhatsApp ---------- */
-
-/** Anonymous click count: which button, nothing about the person. */
-function countClick(source) {
-  if (!DATA_CONFIG.alertServer) return;
-  const body = JSON.stringify({ source: String(source).slice(0, 40) });
-  try {
-    const url = `${DATA_CONFIG.alertServer}/api/wa-click`;
-    if (navigator.sendBeacon?.(url, new Blob([body], { type: 'text/plain' }))) return;
-    fetch(url, { method: 'POST', body, keepalive: true, headers: { 'content-type': 'text/plain' } }).catch(() => {});
-  } catch { /* counting must never block the chat */ }
-}
-
-/**
- * Open a chat. Links render as real <a href="https://wa.me/…"> (so they work
- * without JavaScript and with middle-click); this runs on click to count it.
- */
-export function onWhatsAppClick(source) {
-  countClick(source);
 }

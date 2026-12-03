@@ -4,7 +4,7 @@
  *  - <ChatOnWhatsApp /> inline "Chat on WhatsApp" button
  * Both render nothing until a number is configured (src/whatsapp/config.js).
  */
-import { waLink, replyNote, hoursLabel, onWhatsAppClick, useWhatsAppContext, whatsappEnabled } from './whatsapp';
+import { waLink, replyNote, hoursLabel, useWhatsAppContext, whatsappEnabled } from './whatsapp';
 
 export const WA_GREEN = '#25D366';
 
@@ -21,7 +21,7 @@ export function WhatsAppIcon({ size = 24, className = '' }) {
  * Floating button. `fallbackMessage` is used when no screen has set a more specific
  * context message. `className` positions it (defaults to bottom-right).
  */
-export function WhatsAppFloat({ fallbackMessage, source = 'float', className = '' }) {
+export function WhatsAppFloat({ fallbackMessage, className = '' }) {
   const ctx = useWhatsAppContext();
   if (!whatsappEnabled()) return null;
   const note = replyNote();
@@ -31,7 +31,6 @@ export function WhatsAppFloat({ fallbackMessage, source = 'float', className = '
       href={waLink(message)}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => onWhatsAppClick(source)}
       aria-label={`Chat with us on WhatsApp (opens WhatsApp)${note ? `. ${note}` : ''}`}
       className={`wa-float group fixed z-[1200] flex h-14 items-center gap-2 rounded-full pl-4 pr-4 text-white shadow-[0_12px_32px_-8px_rgba(0,0,0,0.45)] transition-transform hover:scale-[1.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#128C7E] motion-reduce:transition-none ${className}`}
       style={{ background: WA_GREEN, right: 'max(16px, env(safe-area-inset-right))', bottom: 'max(16px, env(safe-area-inset-bottom))' }}
@@ -46,7 +45,7 @@ export function WhatsAppFloat({ fallbackMessage, source = 'float', className = '
 }
 
 /** Inline button: "Chat on WhatsApp". Variants: 'solid' (green) or 'outline'. */
-export function ChatOnWhatsApp({ message, source, label = 'Chat on WhatsApp', variant = 'solid', showNote = true, className = '' }) {
+export function ChatOnWhatsApp({ message, label = 'Chat on WhatsApp', variant = 'solid', showNote = true, className = '' }) {
   if (!whatsappEnabled()) return null;
   const note = showNote ? replyNote() : null;
   const solid = variant === 'solid';
@@ -56,7 +55,6 @@ export function ChatOnWhatsApp({ message, source, label = 'Chat on WhatsApp', va
         href={waLink(message)}
         target="_blank"
         rel="noopener noreferrer"
-        onClick={() => onWhatsAppClick(source)}
         className={`inline-flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-[15px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C7E] ${solid ? 'text-[#073B1F] hover:brightness-95' : 'border border-[#25D366] text-current hover:bg-[#25D366]/10'}`}
         style={solid ? { background: WA_GREEN } : undefined}
       >
@@ -69,10 +67,10 @@ export function ChatOnWhatsApp({ message, source, label = 'Chat on WhatsApp', va
 }
 
 /** Small square icon link for dashboard toolbars (matches .icon-btn). */
-export function WhatsAppIconLink({ message, source, label }) {
+export function WhatsAppIconLink({ message, label }) {
   if (!whatsappEnabled()) return null;
   return (
-    <a href={waLink(message)} target="_blank" rel="noopener noreferrer" onClick={() => onWhatsAppClick(source)} className="icon-btn hover:border-[#25D366]/70" title={label} aria-label={`${label} (opens WhatsApp)`}>
+    <a href={waLink(message)} target="_blank" rel="noopener noreferrer" className="icon-btn hover:border-[#25D366]/70" title={label} aria-label={`${label} (opens WhatsApp)`}>
       <WhatsAppIcon size={15} className="text-[#25D366]" />
     </a>
   );

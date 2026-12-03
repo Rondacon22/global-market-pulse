@@ -274,7 +274,7 @@ function Shell() {
       <AssistantLauncher />
       <AssistantPanel />
       <Toasts />
-      <WhatsAppFloat source={`app:${tab}`} />
+      <WhatsAppFloat />
       <Onboarding />
     </div>
   );

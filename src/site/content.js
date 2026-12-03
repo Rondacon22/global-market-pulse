@@ -134,7 +134,7 @@ export const FAQ = [
   },
   {
     q: 'Can I reach you on WhatsApp?',
-    a: 'Yes. Use the green WhatsApp button on any page. Our assistant replies straight away with today’s market brief, our hours, or a hand-over to a person. People reply Monday to Friday, 9:00–18:00 Pakistan time.',
+    a: 'Yes. Use the green WhatsApp button on any page to message us, or choose WhatsApp as your contact method on the contact form and we’ll message you. A person replies Monday to Friday, 9:00–18:00 Pakistan time.',
   },
   {
     q: 'What do you do with my data?',
