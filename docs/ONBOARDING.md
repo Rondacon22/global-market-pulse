@@ -18,7 +18,7 @@ What a new visitor sees the first time they open the dashboard (`/app/`). The we
    - A **?** menu in the dashboard header: *Replay the tour*, *Show the welcome screens*, *Show the checklist*, *Help and guides*.
 5. **Before asking for notifications.** "Turn on phone alerts" first shows a short screen explaining why. The browser's own "Allow?" prompt appears only after **Turn on alerts**; **Not now** closes it.
 
-No other permissions are used. There are no accounts, so progress is saved per device (localStorage) and nothing is tracked or sent anywhere.
+No other permissions are used. Onboarding progress is saved per device (localStorage) and nothing is tracked or sent anywhere. (Optional accounts sync the watchlist, alerts, routes and settings, not onboarding progress.)
 
 ## Files
 
@@ -77,7 +77,7 @@ Use any one of these:
 - [ ] **Turn on alerts** then triggers the browser prompt. **Not now** closes without asking.
 - [ ] If notifications were already allowed, the alerts turn on straight away. If blocked, the card explains how to unblock.
 
-**Guest vs. returning visitor:** there are no accounts. A returning visitor on the same browser sees no welcome. A new browser, device or private window starts fresh. Private windows forget everything when closed.
+**Guest vs. returning visitor:** onboarding progress isn't part of accounts. A returning visitor on the same browser sees no welcome. A new browser, device or private window starts fresh. Private windows forget everything when closed.
 
 **Accessibility**
 - [ ] Keyboard only: Tab moves within the open welcome screen, tour step or permission screen without escaping it. Esc closes each. Focus returns to where it was.

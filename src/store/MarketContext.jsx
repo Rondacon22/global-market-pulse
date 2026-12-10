@@ -9,14 +9,24 @@ import { DEFAULT_NOTIFY_PREFS, filterForNotify, notifyAlerts, syncPushSubscripti
 import { TICK_MS, tickStartMs } from '../engine/simulator';
 import { WEATHER_SCENARIOS } from '../data/weather';
 import { DEFAULT_SAVED_ROUTES, ROUTE_SCENARIOS } from '../data/logistics';
+import { useAccount } from '../services/account';
 
 const MarketContext = createContext(null);
 
+const DEFAULT_WATCHLIST = { countries: ['USA', 'PAK', 'IND'], sectors: ['technology'] };
 const DEFAULT_RULES = [
   { id: 'r-default-1', name: "Pakistan's retail sector falls below 2% growth", iso3: 'PAK', metric: 'sector:retail', op: 'below', threshold: 2, severity: 'warning', enabled: true },
 ];
 
 let ruleSeq = 0;
+
+// Starter examples every new visitor has; not copied into an existing account on sign-in.
+const STARTER = {
+  countries: DEFAULT_WATCHLIST.countries,
+  sectors: DEFAULT_WATCHLIST.sectors,
+  rules: DEFAULT_RULES.map((r) => r.id),
+  routes: DEFAULT_SAVED_ROUTES.map((r) => r.id),
+};
 
 export function MarketProvider({ children }) {
   const serviceRef = useRef(null);
@@ -55,7 +65,7 @@ export function MarketProvider({ children }) {
   const savedRoutesRef = useRef(savedRoutes);
   savedRoutesRef.current = savedRoutes;
   const [selection, setSelection] = useState(null);
-  const [watchlist, setWatchlist] = useState(() => load('watchlist', { countries: ['USA', 'PAK', 'IND'], sectors: ['technology'] }));
+  const [watchlist, setWatchlist] = useState(() => load('watchlist', DEFAULT_WATCHLIST));
   const [rules, setRules] = useState(() => load('rules', DEFAULT_RULES));
   const [notifyPrefs, setNotifyPrefs] = useState(() => ({ ...DEFAULT_NOTIFY_PREFS, ...load('notifyPrefs', {}) }));
   const notifyRef = useRef({ prefs: notifyPrefs, watchlist: null });
@@ -397,7 +407,23 @@ export function MarketProvider({ children }) {
 
   const activeAlerts = useMemo(() => engine.activeAlerts(), [engine, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Account: watchlist, custom alerts, saved routes and settings follow the person between devices.
+  const account = useAccount({
+    server: service.server,
+    values: { watchlist, rules, savedRoutes, notifyPrefs, theme, palette },
+    apply: (d) => {
+      if (d.watchlist) setWatchlist(d.watchlist);
+      if (d.rules) setRules(d.rules);
+      if (d.savedRoutes) setSavedRoutes(d.savedRoutes);
+      if (d.notify) setNotifyPrefs((p) => ({ ...p, ...d.notify, enabled: p.enabled }));
+      if (d.theme) setTheme(d.theme);
+      if (d.palette) setPalette(d.palette);
+    },
+    starter: STARTER,
+  });
+
   const value = {
+    account,
     sim, service, engine, version,
     metric, setMetric, sector, setSector, region, setRegion,
     rangeId, range, setRange, cursor, setCursor, playing, setPlaying,

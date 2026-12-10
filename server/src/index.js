@@ -22,6 +22,7 @@ import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
 import { NODE_BY_ID, MODE_BY_ID } from '../../src/data/logistics.js';
 import { sendPush, b64urlEncode } from './webpush.js';
 import { handleInbox, initInboxTables } from './inbox.js';
+import { handleAccounts, initAccountTables } from './accounts.js';
 import { handleChat } from './chat.js';
 
 // Free assistant: one request per question. Keeps one visitor from using up the shared free daily allowance.
@@ -124,6 +125,7 @@ export class Market extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS quota (k TEXT PRIMARY KEY, n INTEGER NOT NULL, exp INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL, payload TEXT NOT NULL, urgency TEXT NOT NULL, created INTEGER NOT NULL)`);
     initInboxTables(this.sql);
+    initAccountTables(this.sql);
     this.sim = null;
     this.engine = new AlertEngine();
     this.vapid = null;
@@ -315,6 +317,9 @@ export class Market extends DurableObject {
       vapidPublicKey: async () => (await this.vapidKeys()).publicKey,
     });
     if (inbox) return inbox;
+
+    const account = await handleAccounts(this.sql, req, pathname);
+    if (account) return account;
 
     // Internal (Worker → Durable Object only): rate limits for the AI assistant.
     if (req.method === 'POST' && pathname === '/internal/chat-quota') {

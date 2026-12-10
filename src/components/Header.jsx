@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2, Sparkles } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2, Sparkles, UserRound } from 'lucide-react';
 import GlobalSearch from './GlobalSearch';
 import { Link } from '../site/router';
 import { HelpMenu } from '../onboarding/Onboarding';
@@ -10,6 +10,30 @@ import { SECTOR_BY_ID } from '../data/sectors';
 import { Delta } from './ui';
 import { aggregate, isoListFor, pctChange } from '../engine/metrics';
 import { useFilters } from './FilterBar';
+
+const AccountDialog = lazy(() => import('./AccountDialog'));
+
+/** Account button: a person icon, or the signed-in person's initial with a sync dot. */
+function AccountButton() {
+  const { account } = useMarket();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener('gmp:open-account', onOpen);
+    return () => window.removeEventListener('gmp:open-account', onOpen);
+  }, []);
+  const name = account.username;
+  const dot = { saved: 'bg-up', syncing: 'bg-accent', offline: 'bg-warn', error: 'bg-down' }[account.status];
+  return (
+    <>
+      <button type="button" data-tour="account" className="icon-btn relative" onClick={() => setOpen(true)} title={name ? `Account: ${name}` : 'Sign in to use your watchlist and alerts on every device'} aria-label={name ? `Account, signed in as ${name}` : 'Sign in or create an account'}>
+        {name ? <span className="text-sm font-bold uppercase text-accent">{name.slice(0, 1)}</span> : <UserRound size={15} />}
+        {name && dot && <span className={`absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-panel ${dot}`} aria-hidden="true" />}
+      </button>
+      {open && <Suspense fallback={null}><AccountDialog onClose={() => setOpen(false)} /></Suspense>}
+    </>
+  );
+}
 
 function LiveIndicator() {
   const { nextRefreshAt, livePaused, setLivePaused, refreshNow, refreshMs, setRefreshMs, lastUpdated, syncStatus, resync } = useMarket();
@@ -181,6 +205,7 @@ export default function Header({ onToggleFilters }) {
           <button type="button" className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Toggle theme" aria-label="Toggle dark mode">
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
           </button>
+          <AccountButton />
         </div>
       </div>
     </header>

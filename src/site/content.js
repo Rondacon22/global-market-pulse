@@ -138,7 +138,11 @@ export const FAQ = [
   },
   {
     q: 'What do you do with my data?',
-    a: 'The dashboard keeps your watchlist and settings in your own browser. If you turn on phone alerts, the server stores your device’s push address and your alert rules, nothing else. Contact messages and newsletter emails are only used to reply to you.',
+    a: 'The dashboard keeps your watchlist and settings in your own browser. If you create an account, the server also keeps them, with your username and a hashed password, so they follow you between devices. If you turn on phone alerts, the server stores your device’s push address and your alert rules, nothing else. Contact messages and newsletter emails are only used to reply to you.',
+  },
+  {
+    q: 'Do I need an account?',
+    a: 'No. Everything works without one, and your watchlist and settings are saved in your browser. Create a free account (the person icon at the top right of the dashboard) if you want your watchlist, custom alerts, saved routes and settings on your phone and computer. It needs only a username and password, no email. Keep the recovery code you get when you sign up: it is how you set a new password if you forget yours.',
   },
   {
     q: 'Can I connect my own data?',

@@ -23,7 +23,7 @@ export default function About() {
           </div>
           <div className="col-span-12 space-y-6 text-lg leading-relaxed text-slate lg:col-span-7">
             <p>Analysts, students and supply-chain teams all ask the same thing: what changed, where, and does it affect me? The answer is usually spread across market terminals, weather services and freight trackers.</p>
-            <p>We bring those signals together, explain them in plain language, and send an alert when it matters. It is free, it needs no account, and the code is open for anyone to check or extend.</p>
+            <p>We bring those signals together, explain them in plain language, and send an alert when it matters. It is free, an account is optional, and the code is open for anyone to check or extend.</p>
             <dl className="grid grid-cols-2 gap-6 pt-6 sm:grid-cols-3">
               {STATS.slice(0, 3).map((s) => (
                 <div key={s.label}><dt className="text-sm text-slate">{s.label}</dt><dd className="font-display text-[40px] font-semibold text-navy">{s.value}</dd></div>
@@ -69,11 +69,12 @@ export default function About() {
           <ul className="col-span-12 space-y-6 lg:col-span-7">
             {[
               ['In your browser', 'Your watchlist, theme, saved routes and settings. You can clear them by clearing site data.'],
+              ['Only if you create an account', 'Your username, a hashed password and recovery code (never the plain text), and your watchlist, custom alerts, saved routes and settings, so they follow you between devices. No email address. You can delete the account and everything in it at any time.'],
               ['On the alert server, only if you turn on phone alerts', 'Your device’s push address, your alert rules and saved routes. Turn phone alerts off to delete them.'],
               ['When you write to us', 'Your name, message, and the email and/or WhatsApp number you give us, used only to reply in the way you chose. Newsletter emails are used only for product updates.'],
               ['WhatsApp', 'If you choose WhatsApp on the contact form, a person messages you from our own WhatsApp, where Meta’s privacy policy applies. No automated messages are sent.'],
               ['The AI assistant', 'Your question and a small snapshot of the data on screen are sent to the model to answer it. They are not stored.'],
-              ['Never', 'No accounts, no advertising, no tracking cookies.'],
+              ['Never', 'No advertising, no tracking cookies, no selling or sharing of data.'],
             ].map(([t, d]) => (
               <li key={t} className="border-b border-stone pb-6"><h3 className="font-semibold text-ink">{t}</h3><p className="s-body mt-1">{d}</p></li>
             ))}
