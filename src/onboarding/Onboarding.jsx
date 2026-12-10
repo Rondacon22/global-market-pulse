@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { HelpCircle, Compass, BookOpen, ListChecks, Sparkles } from 'lucide-react';
-import Welcome from './Welcome';
 import Tour from './Tour';
 import { HELP_MENU } from './content';
 import { useOnboarding, markDone, startTour, showWelcome, hideChecklist } from './state';
@@ -36,7 +35,6 @@ export default function Onboarding() {
 
   return (
     <>
-      {ob.welcome === 'pending' && <Welcome />}
       {ob.welcome !== 'pending' && ob.tour === 'running' && (
         <Tour
           step={ob.tourStep}

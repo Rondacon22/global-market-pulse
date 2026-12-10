@@ -72,6 +72,8 @@ export function MarketProvider({ children }) {
   // 'local' = browser-only simulation · 'connecting' · 'synced' = shared market from the alert server
   // · 'scenario' = synced market changed locally via the Shock lab
   const [syncStatus, setSyncStatus] = useState(service.server ? 'connecting' : 'local');
+  // False until the market has been built once (from the alert server, or locally).
+  const [ready, setReady] = useState(false);
   const [pushState, setPushState] = useState('off'); // off | connecting | active | error | unavailable
   const syncRef = useRef(syncStatus);
   syncRef.current = syncStatus;
@@ -166,9 +168,17 @@ export function MarketProvider({ children }) {
   }, [syncStatus, resync, service]);
 
   useEffect(() => {
-    seedAlerts();
-    service.init().then(() => setVersion((v) => v + 1));
-    resync();
+    let alive = true;
+    service.start().then((status) => {
+      if (!alive) return;
+      seedAlerts();
+      setSyncStatus(status);
+      setReady(true);
+      setLastUpdated(Date.now());
+      setVersion((v) => v + 1);
+      service.init().then(() => setVersion((v) => v + 1));
+    });
+    return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -236,7 +246,7 @@ export function MarketProvider({ children }) {
 
   // Auto-refresh loop. Synced: aligned to the shared one-minute clock. Local: user-chosen interval.
   useEffect(() => {
-    if (livePaused || syncStatus === 'connecting') return undefined;
+    if (!ready || livePaused || syncStatus === 'connecting') return undefined;
     if (syncStatus === 'synced') {
       let timer;
       const schedule = () => {
@@ -256,7 +266,7 @@ export function MarketProvider({ children }) {
       setNextRefreshAt(Date.now() + refreshMs);
     }, refreshMs);
     return () => clearInterval(id);
-  }, [refreshMs, livePaused, syncStatus, catchUp, localStep, service]);
+  }, [ready, refreshMs, livePaused, syncStatus, catchUp, localStep, service]);
 
   // Keep the alert server's copy of this device's alert settings up to date (for push while closed).
   useEffect(() => {
@@ -409,7 +419,18 @@ export function MarketProvider({ children }) {
     notifyPrefs, setNotifyPrefs,
   };
 
-  return <MarketContext.Provider value={value}>{children}</MarketContext.Provider>;
+  return <MarketContext.Provider value={value}>{ready ? children : <MarketLoading />}</MarketContext.Provider>;
+}
+
+/** Shown for the moment it takes to build the market (usually well under a second). */
+function MarketLoading() {
+  return (
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-center" role="status" aria-live="polite">
+      <span className="live-dot" aria-hidden="true" />
+      <p className="text-sm font-semibold text-fg">Loading the live market…</p>
+      <p className="max-w-xs text-xs text-muted">Fetching the shared market from the alert server.</p>
+    </div>
+  );
 }
 
 export function useMarket() {

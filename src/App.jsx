@@ -7,17 +7,30 @@ import KpiCards from './components/KpiCards';
 import MapView from './components/MapView';
 import TimeSlider from './components/TimeSlider';
 import AlertPanel from './components/AlertPanel';
-import AlertsCenter from './components/AlertsCenter';
-import SectorDashboard, { SectorTracker, TrendingNow } from './components/SectorDashboard';
-import DemographicsPanel from './components/DemographicsPanel';
-import ComparisonTool from './components/ComparisonTool';
-import DetailPanel from './components/DetailPanel';
 import Toasts from './components/Toasts';
-import WeatherPanel from './components/WeatherPanel';
-import RoutePlanner from './components/RoutePlanner';
-import AssistantPanel, { AssistantLauncher } from './assistant/AssistantPanel';
-import { WeatherEventPanel } from './components/WeatherEvent';
-import { DATA_CONFIG } from './services/config';
+import { AssistantLauncher } from './assistant/AssistantLauncher';
+
+// Everything off the first screen loads on demand, so phones get the map sooner.
+const AlertsCenter = lazy(() => import('./components/AlertsCenter'));
+const SectorDashboard = lazy(() => import('./components/SectorDashboard'));
+const SectorTracker = lazy(() => import('./components/SectorTracker').then((m) => ({ default: m.SectorTracker })));
+const TrendingNow = lazy(() => import('./components/SectorTracker').then((m) => ({ default: m.TrendingNow })));
+const DemographicsPanel = lazy(() => import('./components/DemographicsPanel'));
+const ComparisonTool = lazy(() => import('./components/ComparisonTool'));
+const DetailPanel = lazy(() => import('./components/DetailPanel'));
+const WeatherPanel = lazy(() => import('./components/WeatherPanel'));
+const RoutePlanner = lazy(() => import('./components/RoutePlanner'));
+const AssistantPanel = lazy(() => import('./assistant/AssistantPanel'));
+const WeatherEventPanel = lazy(() => import('./components/WeatherEvent').then((m) => ({ default: m.WeatherEventPanel })));
+
+const PanelLoading = () => <div className="card h-72 animate-pulse" aria-busy="true" aria-label="Loading" />;
+
+/** True from the first time `cond` is true (so a panel loads when first needed, then stays). */
+function useOnceTrue(cond) {
+  const [on, setOn] = useState(cond);
+  useEffect(() => { if (cond) setOn(true); }, [cond]);
+  return on || cond;
+}
 import { Link, navigate, usePath } from './site/router';
 import { TAB_BY_ID, TAB_BY_PATH } from './site/meta';
 import Onboarding from './onboarding/Onboarding';
@@ -167,8 +180,10 @@ function Overview() {
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="xl:col-span-3"><SectorTracker /></div>
-        <div className="xl:col-span-2"><TrendingNow limit={8} /></div>
+        <Suspense fallback={<div className="xl:col-span-5"><PanelLoading /></div>}>
+          <div className="xl:col-span-3"><SectorTracker /></div>
+          <div className="xl:col-span-2"><TrendingNow limit={8} /></div>
+        </Suspense>
       </div>
     </div>
   );
@@ -211,7 +226,10 @@ function Crumbs() {
 }
 
 function Shell() {
-  const { tab } = useMarket();
+  const { tab, selection, assistantOpen } = useMarket();
+  const needDetail = useOnceTrue(selection?.type === 'country' || selection?.type === 'city');
+  const needWeatherEvent = useOnceTrue(selection?.type === 'weather');
+  const needAssistant = useOnceTrue(assistantOpen);
   const [filtersOpen, setFiltersOpen] = useState(false);
   useTabUrl();
   useEffect(() => {
@@ -230,28 +248,32 @@ function Shell() {
           <KpiCards />
           <Tabs />
           <div key={tab} className="animate-fadeUp">
-            {tab === 'overview' && <Overview />}
-            {tab === 'weather' && <WeatherPanel />}
-            {tab === 'routes' && <RoutePlanner />}
-            {tab === 'sectors' && <SectorDashboard />}
-            {tab === 'demographics' && <DemographicsPanel />}
-            {tab === 'compare' && <ComparisonTool />}
-            {tab === 'alerts' && <AlertsCenter />}
+            <Suspense fallback={<PanelLoading />}>
+              {tab === 'overview' && <Overview />}
+              {tab === 'weather' && <WeatherPanel />}
+              {tab === 'routes' && <RoutePlanner />}
+              {tab === 'sectors' && <SectorDashboard />}
+              {tab === 'demographics' && <DemographicsPanel />}
+              {tab === 'compare' && <ComparisonTool />}
+              {tab === 'alerts' && <AlertsCenter />}
+            </Suspense>
           </div>
           <footer className="flex flex-col gap-1 border-t border-line pt-4 text-[11px] text-faint sm:flex-row sm:items-center sm:justify-between">
             <span className="flex items-center gap-1.5">
               <Database size={12} />
-              Data source: <b className="text-muted">{DATA_CONFIG.source === 'hybrid' ? 'World Bank + IMF reference data, simulated markets' : 'Simulated (realistic synthetic data)'}</b>
+              Data: <b className="text-muted">country figures from the World Bank and IMF · weather from Open-Meteo · market moves simulated</b>
               · each refresh = one trading session
             </span>
-            <span>Adapters ready for World Bank, IMF, Alpha Vantage, Finnhub, News API, OpenWeatherMap, Tomorrow.io, NOAA, Google Maps, Mapbox, MarineTraffic &amp; FlightAware · not investment advice</span>
+            <span>Not investment advice</span>
           </footer>
         </main>
       </div>
-      <DetailPanel />
-      <WeatherEventPanel />
+      <Suspense fallback={null}>
+        {needDetail && <DetailPanel />}
+        {needWeatherEvent && <WeatherEventPanel />}
+        {needAssistant && <AssistantPanel />}
+      </Suspense>
       <AssistantLauncher />
-      <AssistantPanel />
       <Toasts />
       <Onboarding />
     </div>

@@ -67,7 +67,7 @@ export class MarketSimulator {
    * @param {number} [o.historyCap]  how many ticks of history to keep (server keeps fewer)
    * @param {number} [o.baselineTick] start from fresh conditions at this tick (default: tick − WARMUP)
    */
-  constructor({ seed = SEED, shockRate = 0.3, tick = wallTick(), checkpoint = null, historyCap = HISTORY_DAYS, baselineTick = null } = {}) {
+  constructor({ seed = SEED, shockRate = 0.3, tick = wallTick(), checkpoint = null, historyCap = HISTORY_DAYS, baselineTick = null, defer = false } = {}) {
     this.seed = seed;
     this.shockRate = shockRate;
     this.historyCap = historyCap;
@@ -82,6 +82,8 @@ export class MarketSimulator {
     this.listeners = new Set();
     this.rand = tickRng(seed, 0);
     this.buildStructures();
+    // defer: empty shell to fill later (baseline/restore + advanceToAsync, or adopt()).
+    if (defer) { this.tick = tick; this.weather = []; this.weatherLog = []; this.disruptions = []; this.disruptionLog = []; return; }
     if (checkpoint) this.restore(checkpoint);
     else this.baseline(baselineTick ?? tick - WARMUP);
     this.advanceTo(tick);
@@ -261,6 +263,28 @@ export class MarketSimulator {
     Object.values(this.cities).forEach((c) => pushCapped(c.hist, c.cur, cap));
     Object.values(this.trending).forEach((t) => pushCapped(t.hist, t.cur, cap));
     Object.values(this.commodities).forEach((c) => pushCapped(c.hist, c.cur, cap));
+  }
+
+  /**
+   * Same as advanceTo(), in slices of about `sliceMs`, giving the browser a turn in
+   * between so a phone stays responsive while a year of history is built.
+   */
+  async advanceToAsync(target, sliceMs = 12) {
+    const yieldNow = () => new Promise((r) => {
+      if (typeof globalThis.scheduler?.yield === 'function') globalThis.scheduler.yield().then(r);
+      else setTimeout(r, 0);
+    });
+    while (this.tick < target) {
+      const end = performance.now() + sliceMs;
+      while (this.tick < target && performance.now() < end) this.step();
+      // eslint-disable-next-line no-await-in-loop
+      if (this.tick < target) await yieldNow();
+    }
+  }
+
+  /** Take over another simulator's state in one go (so the UI never sees a half-built market). */
+  adopt(other) {
+    Object.keys(other).forEach((k) => { if (k !== 'listeners') this[k] = other[k]; });
   }
 
   /** Step forward until `target` tick. `onTick(sim)` runs after each step. */

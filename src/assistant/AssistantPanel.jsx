@@ -66,22 +66,6 @@ async function readEvents(res, onEvent) {
 let seq = 0;
 const uid = () => `m${Date.now().toString(36)}${(seq += 1)}`;
 
-export function AssistantLauncher() {
-  const { assistantOpen, setAssistantOpen } = useMarket();
-  if (assistantOpen) return null;
-  return (
-    <button
-      type="button"
-      onClick={() => setAssistantOpen(true)}
-      className="fixed bottom-4 left-4 z-[1300] hidden items-center sm:flex gap-2 rounded-full border border-accent/50 bg-panel px-4 py-2.5 text-sm font-semibold text-fg shadow-2xl ring-4 ring-accent/10 transition-transform hover:scale-[1.03] lg:left-[17rem]"
-      style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
-      aria-label="Ask the AI assistant"
-    >
-      <Sparkles size={16} className="text-accent" /> Ask AI
-    </button>
-  );
-}
-
 export default function AssistantPanel() {
   const market = useMarket();
   const { assistantOpen, setAssistantOpen } = market;

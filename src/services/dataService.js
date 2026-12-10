@@ -11,7 +11,7 @@
  *                  from Finnhub and news sentiment from News API, blended
  *                  into the latest data point on each refresh.
  */
-import { MarketSimulator, wallTick, HISTORY_DAYS } from '../engine/simulator';
+import { MarketSimulator, wallTick, HISTORY_DAYS, WARMUP } from '../engine/simulator';
 import { DATA_CONFIG } from './config';
 import { fetchDemographics } from './adapters/worldBank';
 import { fetchImfSeries, IMF_SERIES } from './adapters/imf';
@@ -19,7 +19,8 @@ import { finnhubQuote, INDEX_PROXIES } from './adapters/markets';
 import { countrySentiment } from './adapters/news';
 
 export function createDataService() {
-  const sim = new MarketSimulator();
+  // Starts empty; start() fills it once, from the alert server or locally.
+  const sim = new MarketSimulator({ defer: true });
   const status = { source: DATA_CONFIG.source, hydrated: [], errors: [] };
   const server = DATA_CONFIG.alertServer;
   let offset = 0; // server tick − local wall tick (corrects clock skew)
@@ -34,15 +35,38 @@ export function createDataService() {
       const res = await fetch(`${server}/api/sync`, { signal: ctrl.signal, cache: 'no-store' });
       if (!res.ok) throw new Error(`sync ${res.status}`);
       const data = await res.json();
-      sim.historyCap = HISTORY_DAYS;
-      sim.restore(data.checkpoint);
-      sim.advanceTo(data.tick);
+      clearTimeout(timer);
+      // Build into a fresh simulator, in slices, then swap it in whole.
+      const fresh = new MarketSimulator({ defer: true });
+      fresh.historyCap = HISTORY_DAYS;
+      fresh.restore(data.checkpoint);
+      await fresh.advanceToAsync(data.tick);
+      sim.adopt(fresh);
       offset = data.tick - wallTick();
       vapidPublicKey = data.vapidPublicKey || null;
       return data;
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /** Browser-only market (no server, or it can't be reached). */
+  async function buildLocal() {
+    const now = wallTick();
+    const fresh = new MarketSimulator({ defer: true });
+    fresh.baseline(now - WARMUP);
+    await fresh.advanceToAsync(now);
+    sim.adopt(fresh);
+    offset = 0;
+  }
+
+  /** Fill the market for the first time. Resolves to 'synced' or 'local'. */
+  async function start() {
+    if (server) {
+      try { await sync(); return 'synced'; } catch (e) { console.warn('[sync] falling back to local simulation:', e.message); }
+    }
+    await buildLocal();
+    return 'local';
   }
 
   async function hydrateReferenceData() {
@@ -96,6 +120,7 @@ export function createDataService() {
     status,
     server,
     sync,
+    start,
     get vapidPublicKey() { return vapidPublicKey; },
     targetTick: () => wallTick() + offset,
     async init() {

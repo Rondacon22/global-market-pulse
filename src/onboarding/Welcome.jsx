@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Map as MapIcon, BellRing, CloudSun, Route as RouteIcon, Sparkles, X } from 'lucide-react';
 import { WELCOME } from './content';
-import { finishWelcome } from './state';
+import { finishWelcome, useOnboarding } from './state';
 
 /** Simple illustrations: brand icons on layered rings (no image downloads). */
 function Art({ kind }) {
@@ -108,4 +108,13 @@ export default function Welcome() {
       </div>
     </div>
   );
+}
+
+/**
+ * Welcome screens for first visits. Rendered by Root next to the dashboard loader,
+ * so they appear before the dashboard code has even downloaded.
+ */
+export function WelcomeGate() {
+  const ob = useOnboarding();
+  return ob.welcome === 'pending' ? <Welcome /> : null;
 }

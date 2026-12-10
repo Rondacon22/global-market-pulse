@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { X, MapPin, CalendarRange, ShieldCheck, Map as MapIcon, BellRing } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
 import { ZONE_BY_ID, WEATHER_TYPES, COMMODITY_BY_ID } from '../data/weather';
@@ -91,6 +91,13 @@ export function WeatherEventPanel() {
   const ref = useRef(null);
   const ev = selection?.type === 'weather' ? sim.weatherLog.find((e) => e.id === selection.id) : null;
   const T = sim.tick - (N - 1 - cursorIdx);
+  // Escape closes the panel.
+  useEffect(() => {
+    if (!ev) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) select(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ev, select]);
 
   const data = useMemo(() => {
     if (!ev) return null;

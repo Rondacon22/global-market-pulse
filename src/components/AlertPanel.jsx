@@ -30,7 +30,7 @@ export function AlertRow({ a, onClick, compact = false }) {
       <button
         type="button"
         onClick={onClick}
-        className="group relative flex w-full gap-3 overflow-hidden rounded-lg border border-line bg-raised/60 py-2.5 pl-4 pr-3 text-left transition-colors hover:border-accent/40 hover:bg-raised animate-fadeUp"
+        className="group relative flex w-full gap-3 overflow-hidden rounded-lg border border-line bg-raised/60 py-2.5 pl-4 pr-3 text-left transition-colors hover:border-accent/40 hover:bg-raised"
       >
         <span className={`absolute inset-y-0 left-0 w-1 ${bar}`} aria-hidden />
         <div className="min-w-0 flex-1">
@@ -65,6 +65,7 @@ export default function AlertPanel({ className = '' }) {
   const [filter, setFilter] = useState('all');
   const [watchOnly, setWatchOnly] = useState(false);
   const [category, setCategory] = useState('all');
+  const [shown, setShown] = useState(20); // more on request: keeps the first paint light on phones
   const [, force] = useState(0);
   useEffect(() => {
     const id = setInterval(() => force((x) => x + 1), 15000);
@@ -111,9 +112,16 @@ export default function AlertPanel({ className = '' }) {
       </div>
       <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 scroll-thin">
         {list.length === 0 && <Empty>{EMPTY.alertFeed}</Empty>}
-        {list.map((a) => (
+        {list.slice(0, shown).map((a) => (
           <AlertRow key={a.id} a={a} onClick={() => openAlert(a)} />
         ))}
+        {list.length > shown && (
+          <li>
+            <button type="button" className="w-full rounded-lg border border-line bg-raised/60 py-2 text-xs font-semibold text-muted hover:border-accent/40 hover:text-fg" onClick={() => setShown((n) => n + 20)}>
+              Show more ({list.length - shown} older)
+            </button>
+          </li>
+        )}
       </ul>
     </Card>
   );

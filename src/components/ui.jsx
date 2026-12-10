@@ -1,7 +1,6 @@
 import InfoTip from '../onboarding/InfoTip';
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Download, FileImage, FileSpreadsheet, ArrowUpRight, ArrowDownRight, ArrowRight } from 'lucide-react';
-import { Area, AreaChart, ResponsiveContainer, YAxis } from 'recharts';
 import { exportCsv, exportPng } from '../utils/export';
 import { SEVERITY } from '../engine/alertEngine';
 
@@ -88,21 +87,29 @@ export function SeverityBadge({ severity, compact = false }) {
   );
 }
 
+/** Small trend line with a soft fill. Plain SVG, so the first screen doesn't need the chart library. */
 export function Sparkline({ data, color, height = 36, dataKey = 'v' }) {
   const id = useRef(`sg${Math.random().toString(36).slice(2, 8)}`).current;
+  const vals = (data || []).map((d) => d[dataKey]).filter(Number.isFinite);
+  if (vals.length < 2) return <div style={{ height }} />;
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min || 1;
+  const W = 100;
+  const H = height;
+  const pts = vals.map((v, i) => [(i / (vals.length - 1)) * W, 2 + (1 - (v - min) / span) * (H - 4)]);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)},${y.toFixed(2)}`).join('');
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 2, right: 0, bottom: 2, left: 0 }}>
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity={0.35} />
-            <stop offset="100%" stopColor={color} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <YAxis hide domain={['dataMin', 'dataMax']} />
-        <Area type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} fill={`url(#${id})`} isAnimationActive={false} dot={false} />
-      </AreaChart>
-    </ResponsiveContainer>
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" style={{ display: 'block' }}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.35} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={`${line}L${W},${H}L0,${H}Z`} fill={`url(#${id})`} stroke="none" />
+      <path d={line} fill="none" stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+    </svg>
   );
 }
 

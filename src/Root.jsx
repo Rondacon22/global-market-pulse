@@ -9,6 +9,7 @@ import About from './site/pages/About';
 import Contact from './site/pages/Contact';
 import Help from './site/pages/Help';
 import { PageHero } from './site/ui';
+import { WelcomeGate } from './onboarding/Welcome';
 
 // The dashboard (maps, charts, simulator) and the private inbox load only when opened.
 // The site pages are small, so they ship together and switch without layout shift.
@@ -52,7 +53,12 @@ export default function Root() {
   useEffect(() => { if (!isApp && window.location.hash) scrollToHash(window.location.hash); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isApp) {
-    return <Suspense fallback={<DashboardLoading />}><Dashboard /></Suspense>;
+    return (
+      <>
+        <Suspense fallback={<DashboardLoading />}><Dashboard /></Suspense>
+        <WelcomeGate />
+      </>
+    );
   }
   const Page = PAGES[path] || NotFound;
   return (

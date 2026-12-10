@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { X, Star, MapPin, Users, Smartphone, Wifi, Building2, GraduationCap, AlertTriangle, GitCompare, PieChart } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import OfficialFigures from './OfficialFigures';
@@ -41,6 +41,14 @@ function MiniBar({ parts }) {
 export default function DetailPanel() {
   const { selection, select, sim, cursorIdx, range, metric, sector, windowStart, watchlist, toggleWatch, activeAlerts, chart, version, setTab, N } = useMarket();
   const ref = useRef(null);
+  const open = selection?.type === 'country' || selection?.type === 'city';
+  // Escape closes the panel.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) select(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, select]);
 
   const ctx = useMemo(() => {
     if (!selection || (selection.type !== 'country' && selection.type !== 'city')) return null;
