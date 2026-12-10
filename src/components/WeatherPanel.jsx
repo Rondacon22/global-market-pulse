@@ -41,9 +41,9 @@ function EventsBoard() {
 
   return (
     <Card
-      title="Weather events & market impact"
+      title="Weather scenarios & market impact"
       info={TIPS.weather}
-      subtitle={`${events.length} ${view === 'upcoming' ? 'forecast or under way' : 'in the past 30 days'}${region === 'all' ? '' : ` · ${region}`}`}
+      subtitle={`Simulated storms used for price forecasts · ${events.length} ${view === 'upcoming' ? 'upcoming or under way' : 'in the past 30 days'}${region === 'all' ? '' : ` · ${region}`} · real weather is on the Weather map`}
       icon={CloudSun}
       exportName="weather-events"
       exportRows={() => events.map((ev) => {
@@ -254,7 +254,7 @@ function ForecastTable() {
   return (
     <Card
       title="7-day forecast"
-      subtitle={`${zone.name} · simulated, including announced severe weather`}
+      subtitle={`${zone.name} · simulated, including scenario storms (real forecasts are on the Weather map)`}
       icon={CalendarDays}
       exportName={`forecast-${zone.id}`}
       exportRows={() => days.map((d) => ({ date: tickDate(d.tick, sim.tick), condition: d.condition, high_c: d.tMax, low_c: d.tMin, rain_mm: d.rain, snow_cm: d.snow, wind_kmh: d.wind }))}

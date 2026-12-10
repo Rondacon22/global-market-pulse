@@ -185,7 +185,7 @@ function Footer() {
           ))}
         </div>
         <div className="mt-16 flex flex-col gap-4 border-t border-white/10 pt-8 text-sm text-[#94A3B8] sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Global Market Pulse. Simulated data for analysis and learning. Not investment advice.</p>
+          <p>© {new Date().getFullYear()} Global Market Pulse. Country figures: World Bank and IMF. Weather: Open-Meteo. Market moves are simulated. Not investment advice.</p>
           <a href={REPO} className="inline-flex items-center gap-2 text-[#E2E8F0] hover:text-white" rel="noopener">
             <Github size={16} aria-hidden="true" /> Source code on GitHub
           </a>

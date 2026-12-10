@@ -145,7 +145,7 @@ export default function DemographicsPanel() {
           exportRows={() => d.pyramid.map((b) => ({ band: b.band, male_pct: b.male, female_pct: b.female }))}
         >
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat label="Population" value={fmtPop(d.meta.populationM)} sub={`Median age ${d.meta.medianAge}`} />
+            <Stat label="Population" value={fmtPop(d.meta.populationM)} sub={d.meta.sources?.populationM ? `World Bank ${d.meta.sources.populationM.year} · median age ${d.meta.medianAge}` : `Median age ${d.meta.medianAge}`} />
             <Stat label="Urban / Rural" value={`${d.urban.toFixed(0)} / ${d.rural.toFixed(0)}`} sub="% of people" />
             <Stat label="Female / Male" value={`${d.female.toFixed(0)} / ${d.male.toFixed(0)}`} sub="% of people" />
             <Stat label="Internet · Phone" value={`${d.internet}% · ${d.smartphone}%`} sub={`GDP/cap ${fmtUsd(d.meta.gdpPerCapita)}`} />

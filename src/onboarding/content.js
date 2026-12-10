@@ -67,7 +67,7 @@ export const PERMISSION = {
 /** Short “?” tips on harder features (card title → tip). */
 export const TIPS = {
   map: 'Colours compare countries. Green is better, red is worse. Pulsing rings mean fast change. Weather is on the Weather map.',
-  weatherMap: 'Pick one layer at a time: temperature, rain, wind or clouds. Outlined areas are severe weather; dashed means forecast. Point at the map (or tap it) to read the values there.',
+  weatherMap: 'Real weather from Open-Meteo. Pick one layer at a time: temperature, rain, wind or clouds. Bold chips are real warnings in the next 7 days. Outlined areas are simulated market scenarios. Point at the map (or tap it) to read the values there.',
   alertFeed: 'Green = Watch, amber = Warning, red = Critical. Tap an alert to see where it happened.',
   weather: 'Impact score from 0 to 10: Low, Medium, High or Severe. It estimates how much prices may move.',
   routeCompare: 'Delay risk is the chance your shipment is late. Routes to avoid pass through storms, strikes or closures.',

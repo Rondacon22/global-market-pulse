@@ -118,7 +118,7 @@ export const SOURCES = ['World Bank', 'IMF DataMapper', 'Alpha Vantage', 'Finnhu
 export const FAQ = [
   {
     q: 'Is the data real?',
-    a: 'Not by default. Market, weather and logistics data come from a realistic simulation, anchored on recent public reference values for each country. Adapters for World Bank, IMF, Finnhub, Alpha Vantage, weather and routing services are built in, so a deployment can switch to real sources. Nothing on this site is investment advice.',
+    a: 'Partly. Each country’s official figures (GDP growth and inflation forecasts, unemployment, population, income) are real, from the World Bank and the IMF, and refresh every week. The Weather map shows real weather and 7-day forecasts from Open-Meteo. The live market moves, the storms used for price forecasts (“market scenarios”) and the shipping data are simulated around those real figures. Nothing on this site is investment advice.',
   },
   {
     q: 'Why does everyone see the same market?',

@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { X, Star, MapPin, Users, Smartphone, Wifi, Building2, GraduationCap, AlertTriangle, GitCompare, PieChart } from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import OfficialFigures from './OfficialFigures';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
 import { CITY_BY_ID } from '../data/cities';
@@ -223,6 +224,8 @@ export default function DetailPanel() {
             </ul>
             <p className="mt-1 text-[10px] text-faint">Sector growth %, change vs 30 days earlier (pp).</p>
           </div>
+
+          {!isCity && <OfficialFigures meta={meta} />}
 
           {/* Demographics */}
           <div>

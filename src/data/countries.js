@@ -1,8 +1,13 @@
+import REFERENCE from './reference.json';
+
 /**
- * Static country reference data (approximate, recent-year values).
- * In production these fields are hydrated from the World Bank API
- * (see src/services/adapters/worldBank.js) — the field names map 1:1
- * to the indicators listed in WORLD_BANK_INDICATORS there.
+ * Country reference data.
+ *
+ * ROWS holds fallback values. Real figures from the World Bank and the IMF
+ * (src/data/reference.json, refreshed by scripts/fetch-reference.mjs on
+ * every deploy and weekly) replace them where available. The same file is
+ * bundled into the browser and the alert server, so both run the market
+ * simulation from identical numbers.
  *
  * Columns:
  * iso3, isoNumeric (world-atlas id), iso2, name, region, lat, lng,
@@ -58,7 +63,39 @@ const ROWS = [
   ['NZL', '554', 'NZ', 'New Zealand', 'Oceania', -41.0, 174.0, 5.2, 48500, 37.9, 87, 50.5, 95, 87, 40, 36.2, 0.8, 3.2, 'NZD', 'S&P/NZX 50'],
 ];
 
-export const COUNTRIES = ROWS.map((r) => ({
+/** Fields replaced by real figures, and where each one comes from. */
+const REAL_FIELDS = {
+  populationM: 'populationM',
+  gdpPerCapita: 'gdpPerCapita',
+  urbanPct: 'urbanPct',
+  femalePct: 'femalePct',
+  internetPct: 'internetPct',
+  gini: 'gini',
+  unemploymentPct: 'unemploymentPct',
+};
+
+function applyReference(c) {
+  const v = REFERENCE.values?.[c.iso3];
+  const y = REFERENCE.years?.[c.iso3] || {};
+  const sources = {};
+  if (!v) return { ...c, sources };
+  for (const [field, key] of Object.entries(REAL_FIELDS)) {
+    if (Number.isFinite(v[key])) { c[field] = v[key]; sources[field] = { by: 'World Bank', year: y[key] }; }
+  }
+  // Growth and inflation: the IMF's figure for the current year (a forecast),
+  // falling back to the World Bank's latest actual.
+  for (const [field, imf, wb] of [['baseGrowth', 'imfGrowth', 'wbGrowth'], ['baseInflation', 'imfInflation', 'wbInflation']]) {
+    if (Number.isFinite(v[imf])) { c[field] = v[imf]; sources[field] = { by: 'IMF', year: y[imf] }; }
+    else if (Number.isFinite(v[wb])) { c[field] = v[wb]; sources[field] = { by: 'World Bank', year: y[wb] }; }
+  }
+  // Keep the simulation stable in deflation or hyperinflation.
+  c.baseInflation = Math.min(Math.max(c.baseInflation, -0.5), 150);
+  return { ...c, sources };
+}
+
+export const REFERENCE_DATE = REFERENCE.fetchedAt || null;
+
+export const COUNTRIES = ROWS.map((r) => applyReference({
   iso3: r[0],
   numericId: r[1],
   iso2: r[2],
@@ -79,6 +116,7 @@ export const COUNTRIES = ROWS.map((r) => ({
   baseInflation: r[17],
   currency: r[18],
   stockIndex: r[19],
+  unemploymentPct: null,
 }));
 
 export const COUNTRY_BY_ISO3 = Object.fromEntries(COUNTRIES.map((c) => [c.iso3, c]));

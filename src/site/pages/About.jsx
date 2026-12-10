@@ -39,8 +39,8 @@ export default function About() {
             <p className="s-eyebrow">Methodology</p>
             <h2 id="method-title" className="s-h2 mt-4 text-ink">How the data works.</h2>
             <div className="mt-8 rounded-xl border-l-4 border-[#B45309] bg-white p-6 ring-1 ring-stone">
-              <p className="font-semibold text-ink">The data is simulated.</p>
-              <p className="s-body mt-2">Unless a deployment connects real data sources, every number in the dashboard comes from a realistic simulation. Use it to explore, learn and test workflows. It is not investment advice.</p>
+              <p className="font-semibold text-ink">Real figures, simulated markets.</p>
+              <p className="s-body mt-2"><strong>Real:</strong> each country’s official figures (World Bank and IMF, refreshed weekly) and the Weather map’s weather and 7-day forecasts (Open-Meteo). <strong>Simulated:</strong> the minute-by-minute market moves, the storms used for price forecasts and the shipping data, which move around those real figures. Use it to explore, learn and test workflows. It is not investment advice.</p>
             </div>
           </div>
           <ol className="mt-12 grid grid-cols-12 gap-6">

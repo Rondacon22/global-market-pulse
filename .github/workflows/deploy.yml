@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Weekly refresh of the real World Bank / IMF figures.
+  schedule:
+    - cron: '17 4 * * 1'
 
 permissions:
   contents: read
@@ -15,9 +18,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fetches the latest World Bank / IMF country figures once, so the alert
+  # server and the site are built from the same file (the shared simulation
+  # must use identical numbers). If the sources are down, the committed file is used.
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/fetch-reference.mjs
+        # A source outage must never block a deploy; the committed file is used instead.
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference
+          path: src/data/reference.json
+
   # Deploys the alert server (Cloudflare Worker) when the CLOUDFLARE_API_TOKEN
   # repository secret exists. Without it the site still deploys and simulates locally.
   server:
+    needs: reference
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.deploy.outputs.url }}
@@ -26,6 +48,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/download-artifact@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          name: reference
+          path: src/data
       - uses: actions/setup-node@v4
         if: env.CLOUDFLARE_API_TOKEN != ''
         with:
@@ -64,12 +91,16 @@ jobs:
         run: echo "No CLOUDFLARE_API_TOKEN secret set; skipping alert server deploy." >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    needs: server
+    needs: [reference, server]
     # Publish the site even if the alert server step fails (it then runs locally in each browser).
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: reference
+          path: src/data
       - uses: actions/setup-node@v4
         with:
           node-version: 22

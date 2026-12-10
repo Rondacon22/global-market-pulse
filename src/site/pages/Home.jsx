@@ -22,7 +22,7 @@ function Hero() {
               <Link to="/app" className="s-btn s-btn-accent">Open the dashboard <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link to="/features" className="s-btn s-btn-ghost-dark">See how it works</Link>
             </div>
-            <p className="mt-6 text-sm text-[#94A3B8]">No sign-up. Works on desktop and phone. Data is simulated for analysis and learning.</p>
+            <p className="mt-6 text-sm text-[#94A3B8]">No sign-up. Works on desktop and phone. Real country figures and weather, simulated market moves.</p>
           </div>
         </div>
         <figure className="relative mt-16">
@@ -276,7 +276,7 @@ function UseCasesPreview() {
 
 const FACTS = [
   { icon: Gift, title: 'Free, with no catch', text: 'Site, alert server and AI assistant all run on free plans. Nothing is ever billed.' },
-  { icon: ShieldCheck, title: 'Honest about the data', text: 'Data is simulated by default and labelled as such. Examples on this site are marked as examples.' },
+  { icon: ShieldCheck, title: 'Honest about the data', text: 'Real figures say where they come from, simulated ones are labelled as such, and examples are marked as examples.' },
   { icon: Lock, title: 'Private by default', text: 'No account. Your watchlist and settings stay in your browser.' },
   { icon: Code2, title: 'Open source', text: 'Every line is public. Each data source sits behind an adapter you can replace.' },
   { icon: Accessibility, title: 'Built to be usable', text: 'Keyboard friendly, colour-blind-safe palette, and motion that respects your settings.' },

@@ -21,7 +21,7 @@ export default function Insights() {
     <>
       <PageHero crumb="Insights" eyebrow="Live market brief" title="What’s moving right now." intro="Written from the live simulation every minute: the mood of the market, the biggest movers, alerts and weather risks. Every item links to the place in the dashboard where you can dig in.">
         <p className="mt-8 inline-flex items-start gap-2 rounded-lg bg-white px-4 py-3 text-sm text-slate ring-1 ring-stone">
-          <Info size={16} className="mt-0.5 shrink-0 text-link" aria-hidden="true" /> <span>Simulated data. <Link to="/about#methodology" className="s-link font-medium">How it works</Link></span>
+          <Info size={16} className="mt-0.5 shrink-0 text-link" aria-hidden="true" /> <span>Simulated market moves around real World Bank and IMF figures. <Link to="/about#methodology" className="s-link font-medium">How it works</Link></span>
         </p>
       </PageHero>
       <section className="s-section bg-mist pt-12 sm:pt-16">
