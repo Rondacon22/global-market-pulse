@@ -9,7 +9,7 @@ import { planRoutes, fmtHours, routeName, laneStatus } from '../engine/routing';
 import { avoidZones, LEVEL_COLOR, LEVEL_RANK } from '../engine/disruptions';
 import { tickDate } from '../utils/format';
 import { flagEmoji } from '../data/countries';
-import { Card, Empty, Segmented } from './ui';
+import { Card, Empty, Segmented, SectionSwitch } from './ui';
 import { drawAvoidZones, routePoints, ROUTE_STYLE } from './mapLayers';
 
 const ROLE = {
@@ -113,7 +113,7 @@ function Metric({ icon: I, label, value, tone = 'text-fg' }) {
   );
 }
 
-function RouteCard({ r, ranked, selected, onSelect, nowTick }) {
+function RouteCard({ r, ranked, selected, open, onSelect, nowTick }) {
   const role = ROLE[r.role];
   const badges = [ranked.fastest === r.key && '⚡ Fastest', ranked.cheapest === r.key && '💲 Cheapest', ranked.safest === r.key && '🛡 Lowest risk'].filter(Boolean);
   const riskTone = r.risk >= 0.5 ? 'text-down' : r.risk >= 0.2 ? 'text-warn' : 'text-up';
@@ -121,6 +121,7 @@ function RouteCard({ r, ranked, selected, onSelect, nowTick }) {
     <button
       type="button"
       onClick={() => onSelect(r.key)}
+      aria-expanded={open}
       className={`flex h-full w-full flex-col rounded-xl border bg-raised/50 p-3.5 text-left transition-colors hover:border-accent/50 ${selected ? 'border-accent/60 ring-1 ring-accent/40' : 'border-line'}`}
       style={{ boxShadow: `inset 3px 0 0 ${role.ring}` }}
     >
@@ -141,7 +142,7 @@ function RouteCard({ r, ranked, selected, onSelect, nowTick }) {
 
       {r.reasons.length > 0 && (
         <ul className="mt-2.5 space-y-1">
-          {r.reasons.slice(0, 3).map((c) => (
+          {r.reasons.slice(0, open ? 3 : 1).map((c) => (
             <li key={c.id} className="flex items-start gap-1.5 text-[11px] text-muted">
               <span aria-hidden>{DISRUPTION_TYPES[c.type]?.icon}</span>
               <span><b style={{ color: LEVEL_COLOR[c.level] }}>{c.label}:</b> {c.reason}</span>
@@ -150,7 +151,9 @@ function RouteCard({ r, ranked, selected, onSelect, nowTick }) {
         </ul>
       )}
 
-      {r.weather.length > 0 && (
+      {!open && <span className="mt-auto pt-2.5 text-[11px] font-semibold text-accent">Show weather and stops ›</span>}
+
+      {open && r.weather.length > 0 && (
         <div className="mt-2.5">
           <div className="label mb-1 flex items-center gap-1"><CloudSun size={10} /> Weather along the route</div>
           <div className="flex flex-wrap gap-1">
@@ -163,6 +166,7 @@ function RouteCard({ r, ranked, selected, onSelect, nowTick }) {
         </div>
       )}
 
+      {open && (
       <div className="mt-auto pt-2.5">
         <div className="label mb-1">Checkpoints &amp; ports</div>
         <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] text-muted">
@@ -174,6 +178,7 @@ function RouteCard({ r, ranked, selected, onSelect, nowTick }) {
           {r.legs.map((l, i) => <span key={i} className="rounded bg-panel px-1.5 py-0.5 text-[10px] text-faint ring-1 ring-line">{MODE_BY_ID[l.mode].icon} {l.name} · {Math.round(l.dist)} km</span>)}
         </div>
       </div>
+      )}
     </button>
   );
 }
@@ -307,6 +312,12 @@ function AvoidList({ zones }) {
 
 /* --------------------------------- panel --------------------------------- */
 
+const SECTIONS = [
+  { id: 'options', label: 'Route options' },
+  { id: 'compare', label: 'Side-by-side table' },
+  { id: 'avoid', label: 'Places to avoid' },
+];
+
 export default function RoutePlanner() {
   const { sim, version, plannerQuery: q, setPlannerQuery, transportMode, setTransportMode, riskLevel } = useMarket();
   const [selected, setSelected] = useState(null);
@@ -315,13 +326,15 @@ export default function RoutePlanner() {
   const plan = useMemo(() => planRoutes(sim, q), [sim, q, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const zones = useMemo(() => avoidZones(sim, sim.tick, { mode: transportMode === 'all' ? 'all' : q.mode, minLevel: riskLevel }), [sim, version, transportMode, q.mode, riskLevel]); // eslint-disable-line react-hooks/exhaustive-deps
   const best = plan?.routes[0];
+  const hasRoutes = !!plan && (plan.routes.length > 0 || plan.avoid.length > 0);
+  const [section, setSection] = useState('options');
 
   return (
     <div className="space-y-4">
       <Card title="Smart route planner" subtitle="Fastest and safest routes using current and forecast conditions" icon={RouteIcon}>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <PlaceSelect id="rp-from" label="Origin" value={q.from} onChange={(v) => set({ from: v })} />
-          <button type="button" className="icon-btn h-10 w-10 self-center lg:mb-0.5 lg:self-end" onClick={() => set({ from: q.to, to: q.from })} aria-label="Swap origin and destination" title="Swap"><ArrowLeftRight size={15} /></button>
+          <button type="button" className="icon-btn -my-2 h-9 w-9 self-end lg:my-0 lg:mb-0.5 lg:h-10 lg:w-10" onClick={() => set({ from: q.to, to: q.from })} aria-label="Swap origin and destination" title="Swap"><ArrowLeftRight size={15} /></button>
           <PlaceSelect id="rp-to" label="Destination" value={q.to} onChange={(v) => set({ to: v })} />
           <div>
             <span className="label">Transport mode</span>
@@ -357,18 +370,17 @@ export default function RoutePlanner() {
         <SavedRoutes current={q} />
       </div>
 
-      {plan && (plan.routes.length > 0 || plan.avoid.length > 0) && (
+      <SectionSwitch label="Route sections" options={hasRoutes ? SECTIONS : SECTIONS.filter((x) => x.id === 'avoid')} value={hasRoutes ? section : 'avoid'} onChange={setSection} />
+
+      {hasRoutes && section === 'options' && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {[...plan.routes, ...plan.avoid].map((r) => (
-            <RouteCard key={r.key} r={r} ranked={plan.ranked} selected={selected === r.key} onSelect={setSelected} nowTick={sim.tick} />
+            <RouteCard key={r.key} r={r} ranked={plan.ranked} selected={selected === r.key} open={(selected ?? best?.key) === r.key} onSelect={setSelected} nowTick={sim.tick} />
           ))}
         </div>
       )}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="xl:col-span-2">{plan && (plan.routes.length > 0 || plan.avoid.length > 0) && <Comparison plan={plan} selected={selected} onSelect={setSelected} />}</div>
-        <AvoidList zones={zones} />
-      </div>
+      {hasRoutes && section === 'compare' && <Comparison plan={plan} selected={selected} onSelect={setSelected} />}
+      {(section === 'avoid' || !hasRoutes) && <AvoidList zones={zones} />}
       <p className="text-[11px] text-faint">
         Simulated network and disruptions. Costs are per 40-ft container (or 20 t by air) and move with fuel and freight prices. Connect Google Maps or Mapbox Directions (road), MarineTraffic (shipping) and FlightAware (air) via src/services/adapters/routing.js.
       </p>

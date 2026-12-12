@@ -9,7 +9,7 @@ import { SECTORS, SECTOR_BY_ID } from '../data/sectors';
 import { assessImpact, eventLabel, eventStatus, zoneForecast, SCORE_LEVELS } from '../engine/weather';
 import { aggregate, isoListFor, pctChange } from '../engine/metrics';
 import { tickDate, dayLabel } from '../utils/format';
-import { Card, ChartTooltip, Delta, Empty, Segmented, Sparkline, Stat } from './ui';
+import { Card, ChartTooltip, Delta, Empty, Segmented, SectionSwitch, Sparkline } from './ui';
 import { WeatherEventCard, ImpactBadge } from './WeatherEvent';
 
 const SCORE_RANK = { Low: 0, Medium: 1, High: 2, Severe: 3 };
@@ -26,6 +26,7 @@ function EventsBoard() {
   const T = useViewTick();
   const [view, setView] = useState('upcoming');
   const [minScore, setMinScore] = useState('Low');
+  const [shown, setShown] = useState(6);
 
   const events = useMemo(() => sim.weatherLog
     .filter((ev) => {
@@ -43,7 +44,7 @@ function EventsBoard() {
     <Card
       title="Weather scenarios & market impact"
       info={TIPS.weather}
-      subtitle={`Simulated storms used for price forecasts · ${events.length} ${view === 'upcoming' ? 'upcoming or under way' : 'in the past 30 days'}${region === 'all' ? '' : ` · ${region}`} · real weather is on the Weather map`}
+      subtitle={`Simulated storms used for price forecasts${region === 'all' ? '' : ` · ${region}`}. Real weather is on the Weather map.`}
       icon={CloudSun}
       exportName="weather-events"
       exportRows={() => events.map((ev) => {
@@ -55,29 +56,32 @@ function EventsBoard() {
         };
       })}
     >
+      <Summary />
       <div className="mb-3 flex flex-wrap items-center gap-2" data-no-export="true">
         <Segmented options={[{ id: 'upcoming', label: 'Now & next 7 days' }, { id: 'past', label: 'Past 30 days' }]} value={view} onChange={setView} />
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" className={`chip ${type === 'all' ? 'chip-on' : ''}`} onClick={() => setType('all')}>All types</button>
-          {WEATHER_TYPE_LIST.map((t) => (
-            <button key={t.id} type="button" className={`chip ${type === t.id ? 'chip-on' : ''}`} onClick={() => setType(t.id)}><span aria-hidden>{t.icon}</span>{t.label}</button>
-          ))}
-        </div>
         <label className="ml-auto flex items-center gap-1.5 text-xs text-muted">
-          Min impact
-          <select className="input w-auto py-1 text-xs" value={minScore} onChange={(e) => setMinScore(e.target.value)}>
+          <span className="hidden sm:inline">Min impact</span>
+          <select className="input w-auto py-1 text-xs" aria-label="Minimum impact" value={minScore} onChange={(e) => setMinScore(e.target.value)}>
             {SCORE_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.id}</option>)}
           </select>
         </label>
+        <div className="-mx-1 flex w-full gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] sm:w-auto sm:flex-wrap sm:overflow-visible">
+          <button type="button" className={`chip shrink-0 ${type === 'all' ? 'chip-on' : ''}`} onClick={() => setType('all')}>All types</button>
+          {WEATHER_TYPE_LIST.map((t) => (
+            <button key={t.id} type="button" className={`chip shrink-0 ${type === t.id ? 'chip-on' : ''}`} onClick={() => setType(t.id)}><span aria-hidden>{t.icon}</span>{t.label}</button>
+          ))}
+        </div>
       </div>
       {events.length === 0 ? <Empty>{EMPTY.weather}</Empty> : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
-          {events.slice(0, 12).map((ev) => (
+          {events.slice(0, shown).map((ev) => (
             <WeatherEventCard key={ev.id} ev={ev} tick={T} nowTick={sim.tick} compact onOpen={() => select({ type: 'weather', id: ev.id })} />
           ))}
         </div>
       )}
-      {events.length > 12 && <p className="mt-2 text-xs text-faint">Showing the 12 most significant of {events.length}.</p>}
+      {events.length > shown && (
+        <button type="button" className="btn mt-3 w-full sm:w-auto" onClick={() => setShown((n) => n + 6)}>Show more ({events.length - shown} more)</button>
+      )}
     </Card>
   );
 }
@@ -305,30 +309,33 @@ function Summary() {
     return { live: live.length, next: next.length, serious: serious.length, top };
   }, [sim, T, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const item = (Icon, text, tone = 'text-muted') => <span className={`flex items-center gap-1 ${tone}`}><Icon size={12} aria-hidden="true" />{text}</span>;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Stat label={<span className="flex items-center gap-1"><Activity size={11} /> Under way</span>} value={s.live} sub="weather events now" />
-      <Stat label={<span className="flex items-center gap-1"><CalendarDays size={11} /> Next 7 days</span>} value={s.next} sub="forecast events" />
-      <Stat label={<span className="flex items-center gap-1"><AlertTriangle size={11} /> High or severe</span>} value={s.serious} sub="raise alerts" />
-      <Stat
-        label={<span className="flex items-center gap-1"><Flame size={11} /> Most exposed</span>}
-        value={s.top ? COMMODITY_BY_ID[s.top[0]].name : '—'}
-        sub={s.top ? `${s.top[1] > 0 ? '+' : ''}${s.top[1].toFixed(1)}% expected from weather` : 'no weather pressure'}
-      />
-    </div>
+    <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" aria-label="Weather summary">
+      {item(Activity, <><b className="text-fg">{s.live}</b> under way</>)}
+      {item(CalendarDays, <><b className="text-fg">{s.next}</b> in the next 7 days</>)}
+      {item(AlertTriangle, <><b className="text-fg">{s.serious}</b> high or severe</>)}
+      {s.top && item(Flame, <>Most exposed: <b className="text-fg">{COMMODITY_BY_ID[s.top[0]].name}</b> {s.top[1] > 0 ? '+' : ''}{s.top[1].toFixed(1)}%</>)}
+    </p>
   );
 }
 
+const SECTIONS = [
+  { id: 'events', label: 'Events' },
+  { id: 'commodities', label: 'Commodities' },
+  { id: 'vs', label: 'Weather vs market' },
+  { id: 'forecast', label: '7-day forecast' },
+];
+
 export default function WeatherPanel() {
+  const [section, setSection] = useState('events');
   return (
     <div className="space-y-4">
-      <Summary />
-      <EventsBoard />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <WeatherVsMarket />
-        <CommodityBoard />
-      </div>
-      <ForecastTable />
+      <SectionSwitch label="Weather sections" options={SECTIONS} value={section} onChange={setSection} />
+      {section === 'events' && <EventsBoard />}
+      {section === 'commodities' && <CommodityBoard />}
+      {section === 'vs' && <WeatherVsMarket />}
+      {section === 'forecast' && <ForecastTable />}
     </div>
   );
 }

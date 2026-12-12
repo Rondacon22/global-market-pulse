@@ -245,8 +245,8 @@ function Shell() {
         <main id="main" tabIndex={-1} className="min-w-0 focus:outline-none flex-1 space-y-4 px-3 py-4 sm:px-5">
           <Crumbs />
           <Checklist />
-          <KpiCards />
           <Tabs />
+          <KpiCards />
           <div key={tab} className="animate-fadeUp">
             <Suspense fallback={<PanelLoading />}>
               {tab === 'overview' && <Overview />}

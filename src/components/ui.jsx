@@ -151,6 +151,18 @@ export function Segmented({ options, value, onChange, size = 'sm', className = '
   );
 }
 
+/**
+ * Picks which part of a busy tab is shown, so only one big section is on
+ * screen at a time. Scrolls sideways on small phones instead of wrapping.
+ */
+export function SectionSwitch({ label, options, value, onChange }) {
+  return (
+    <nav aria-label={label} className="-mx-3 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0">
+      <Segmented size="md" options={options} value={value} onChange={onChange} className="whitespace-nowrap" />
+    </nav>
+  );
+}
+
 export function Stat({ label, value, sub }) {
   return (
     <div className="rounded-lg border border-line bg-raised px-3 py-2">

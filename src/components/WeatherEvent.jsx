@@ -59,26 +59,33 @@ export function WeatherEventCard({ ev, tick, nowTick, compact = false, onOpen })
         <span className="flex items-center gap-1" title="Forecast confidence"><ShieldCheck size={11} />{conf}% confidence</span>
       </div>
 
+      {compact ? (
+        <ul className="mt-3 space-y-1" aria-label="Biggest expected effects">
+          {imp.items.slice().sort((a, b) => Math.abs(b.mid ?? b.pct[1]) - Math.abs(a.mid ?? a.pct[1])).slice(0, 3).map((it) => <ImpactRow key={`${it.kind}${it.id}`} it={it} />)}
+        </ul>
+      ) : (
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {commodities.length > 0 && (
           <div>
             <div className="label mb-1">Commodities</div>
-            <ul className="space-y-1">{commodities.slice(0, compact ? 3 : 6).map((it) => <ImpactRow key={`${it.kind}${it.id}`} it={it} />)}</ul>
+            <ul className="space-y-1">{commodities.slice(0, 6).map((it) => <ImpactRow key={`${it.kind}${it.id}`} it={it} />)}</ul>
           </div>
         )}
         {others.length > 0 && (
           <div className={commodities.length ? '' : 'sm:col-span-2'}>
             <div className="label mb-1">Sectors &amp; prices</div>
-            <ul className="space-y-1">{others.slice(0, compact ? 3 : 6).map((it) => <ImpactRow key={`${it.kind}${it.id}`} it={it} />)}</ul>
+            <ul className="space-y-1">{others.slice(0, 6).map((it) => <ImpactRow key={`${it.kind}${it.id}`} it={it} />)}</ul>
           </div>
         )}
       </div>
+      )}
 
-      <p className={`mt-3 text-xs leading-relaxed text-muted ${compact ? 'line-clamp-3' : ''}`}>{explainEvent(ev, tick, fmt)}</p>
+      {!compact && <p className="mt-3 text-xs leading-relaxed text-muted">{explainEvent(ev, tick, fmt)}</p>}
 
       <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
-        <span className="text-[10px] uppercase tracking-wider text-faint">Markets</span>
-        {imp.markets.map((iso) => <span key={iso} className="rounded bg-panel px-1.5 py-0.5 text-[11px] text-muted ring-1 ring-line" title={COUNTRY_BY_ISO3[iso]?.name}>{flagEmoji(COUNTRY_BY_ISO3[iso]?.iso2 || 'UN')} {iso}</span>)}
+        {!compact && <span className="text-[10px] uppercase tracking-wider text-faint">Markets</span>}
+        {!compact && imp.markets.map((iso) => <span key={iso} className="rounded bg-panel px-1.5 py-0.5 text-[11px] text-muted ring-1 ring-line" title={COUNTRY_BY_ISO3[iso]?.name}>{flagEmoji(COUNTRY_BY_ISO3[iso]?.iso2 || 'UN')} {iso}</span>)}
+        {compact && imp.items.length > 3 && <span className="text-[11px] text-faint">+{imp.items.length - 3} more effects</span>}
         {onOpen && <button type="button" className="chip ml-auto" onClick={() => onOpen(ev)}><MapIcon size={11} /> Details</button>}
       </div>
     </article>
