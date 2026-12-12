@@ -25,7 +25,7 @@ export default function Insights() {
         </p>
       </PageHero>
       <section className="s-section bg-mist pt-12 sm:pt-16">
-        <div className="s-container">
+        <div className="s-container" data-site-tour="page">
           <Suspense fallback={<Loading />}><InsightsLive /></Suspense>
         </div>
       </section>

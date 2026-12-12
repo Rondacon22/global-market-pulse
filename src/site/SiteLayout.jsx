@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, Menu, X, ArrowRight, Github, Check } from 'lucide-react';
+import { Search, Menu, X, ArrowRight, Github, Check, Compass } from 'lucide-react';
 import { Link, usePath } from './router';
 import { Logo, postServer } from './ui';
 import { NAV } from './content';
 import { APP_TABS } from './meta';
 import SiteSearch from './SiteSearch';
+import SiteGuide, { SiteHelpMenu } from '../onboarding/SiteGuide';
+import { startSiteTour } from '../onboarding/state';
+import { SITE_HELP_MENU } from '../onboarding/content';
 
 const REPO = 'https://github.com/rondacon22/global-market-pulse';
 
@@ -47,7 +50,7 @@ function Header({ onSearch }) {
           <Logo />
         </Link>
         <nav aria-label="Main" className="hidden flex-1 justify-center lg:flex">
-          <ul className="flex items-center gap-1">
+          <ul className="flex items-center gap-1" data-site-tour="nav">
             {NAV.map((n) => (
               <li key={n.to}>
                 <Link
@@ -62,17 +65,19 @@ function Header({ onSearch }) {
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
-          <button type="button" onClick={onSearch} className="flex h-10 items-center gap-2 rounded-lg border border-stone px-3 text-sm text-slate hover:border-[#94A3B8] hover:text-ink" aria-label="Search the site" aria-keyshortcuts="/ Control+K">
+          <button type="button" data-site-tour="search" onClick={onSearch} className="flex h-10 items-center gap-2 rounded-lg border border-stone px-3 text-sm text-slate hover:border-[#94A3B8] hover:text-ink" aria-label="Search the site" aria-keyshortcuts="/ Control+K">
             <Search size={18} aria-hidden="true" />
             <span className="hidden xl:inline">Search</span>
             <kbd className="hidden rounded border border-stone px-1.5 text-xs font-sans text-slate xl:inline">/</kbd>
           </button>
-          <Link to="/app" className="s-btn s-btn-primary s-btn-sm hidden sm:inline-flex">
+          <SiteHelpMenu className="hidden sm:block" />
+          <Link to="/app" data-site-tour="dashboard" className="s-btn s-btn-primary s-btn-sm hidden sm:inline-flex">
             Open dashboard <ArrowRight size={16} aria-hidden="true" />
           </Link>
           <button
             ref={menuBtn}
             type="button"
+            data-site-tour="menu"
             onClick={() => setMenu(true)}
             className="flex h-10 w-10 items-center justify-center rounded-lg border border-stone text-ink lg:hidden"
             aria-label="Open menu"
@@ -103,6 +108,9 @@ function Header({ onSearch }) {
                 </li>
               ))}
             </ul>
+            <button type="button" data-site-tour="menu-tour" onClick={() => { setMenu(false); window.scrollTo({ top: 0 }); startSiteTour(); }} className="mt-6 flex h-12 w-full items-center gap-3 rounded-lg bg-white/5 px-4 text-left text-[15px] font-medium text-white ring-1 ring-white/10 hover:bg-white/10">
+              <Compass size={18} className="text-sky" aria-hidden="true" /> {SITE_HELP_MENU.tour}
+            </button>
             <div className="mt-8">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">Jump into the dashboard</p>
               <ul className="mt-4 grid grid-cols-2 gap-2">
@@ -214,6 +222,7 @@ export default function SiteLayout({ children }) {
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">{children}</main>
       <Footer />
       <SiteSearch open={search} onClose={() => setSearch(false)} />
+      <SiteGuide />
     </div>
   );
 }

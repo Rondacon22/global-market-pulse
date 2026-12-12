@@ -63,7 +63,7 @@ export default function About() {
       <section id="privacy" className="s-section scroll-mt-20 bg-white" aria-labelledby="privacy-title">
         <div className="s-container grid grid-cols-12 gap-y-8 lg:gap-x-16">
           <div className="col-span-12 lg:col-span-5">
-            <p className="s-eyebrow">Privacy</p>
+            <p className="s-eyebrow" data-site-tour="page">Privacy</p>
             <h2 id="privacy-title" className="s-h2 mt-4 text-ink">We keep as little as possible.</h2>
           </div>
           <ul className="col-span-12 space-y-6 lg:col-span-7">

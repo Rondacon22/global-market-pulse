@@ -10,7 +10,7 @@ import { useSyncExternalStore } from 'react';
 import { CHECKLIST } from './content';
 
 const KEY = 'gmp.onboarding.v1';
-const FRESH = { welcome: 'pending', tour: 'idle', tourStep: 0, done: {}, checklistHidden: false, celebrated: false };
+const FRESH = { welcome: 'pending', tour: 'idle', tourStep: 0, done: {}, checklistHidden: false, celebrated: false, siteWelcome: 'pending', siteTour: 'idle', siteTourStep: 0 };
 
 function read() {
   try { return { ...FRESH, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...FRESH }; }
@@ -36,6 +36,12 @@ export const showWelcome = () => write({ welcome: 'pending' });
 export const startTour = () => write({ tour: 'running', tourStep: 0, welcome: 'done' });
 export const setTourStep = (i) => write({ tourStep: i });
 export const endTour = (how) => write({ tour: how, tourStep: 0 }); // 'done' | 'skipped'
+
+/* ---------- website tour (the pages outside the dashboard) ---------- */
+export const finishSiteWelcome = (startIt) => write({ siteWelcome: 'done', ...(startIt ? { siteTour: 'running', siteTourStep: 0 } : {}) });
+export const startSiteTour = () => write({ siteWelcome: 'done', siteTour: 'running', siteTourStep: 0 });
+export const setSiteTourStep = (i) => write({ siteTourStep: i });
+export const endSiteTour = (how) => write({ siteTour: how, siteTourStep: 0 });
 
 /* ---------- checklist ---------- */
 export const TOTAL = CHECKLIST.items.length;

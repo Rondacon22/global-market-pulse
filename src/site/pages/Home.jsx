@@ -19,13 +19,13 @@ function Hero() {
               One live dashboard for 45 economies: market trends, weather that moves prices, and the fastest safe route for your freight, with alerts on your phone.
             </p>
             <div className="mt-10 flex flex-col gap-4 sm:flex-row">
-              <Link to="/app" className="s-btn s-btn-accent">Open the dashboard <ArrowRight size={18} aria-hidden="true" /></Link>
+              <Link to="/app" data-site-tour="dashboard" className="s-btn s-btn-accent">Open the dashboard <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link to="/features" className="s-btn s-btn-ghost-dark">See how it works</Link>
             </div>
             <p className="mt-6 text-sm text-[#94A3B8]">No sign-up needed. Works on desktop and phone. Real country figures and weather, simulated market moves.</p>
           </div>
         </div>
-        <figure className="relative mt-16">
+        <figure className="relative mt-16" data-site-tour="page">
           <WorldPulse className="h-auto w-full" />
           <figcaption className="sr-only">Illustration: the dashboard’s 37 financial hubs and some of the trade lanes it monitors.</figcaption>
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden md:block">

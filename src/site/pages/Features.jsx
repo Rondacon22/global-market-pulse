@@ -28,10 +28,10 @@ export default function Features() {
 
       <section className="s-section bg-white" aria-label="Features">
         <div className="s-container divide-y divide-stone">
-          {FEATURES.map((f) => {
+          {FEATURES.map((f, i) => {
             const Icon = ICONS[f.id];
             return (
-              <article key={f.id} id={f.id} aria-labelledby={`${f.id}-t`} className="grid scroll-mt-24 grid-cols-12 gap-y-6 py-12 first:pt-0 last:pb-0 lg:gap-x-12">
+              <article key={f.id} id={f.id} data-site-tour={i === 0 ? 'page' : undefined} aria-labelledby={`${f.id}-t`} className="grid scroll-mt-24 grid-cols-12 gap-y-6 py-12 first:pt-0 last:pb-0 lg:gap-x-12">
                 <Reveal className="col-span-12 lg:col-span-5">
                   <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-navy text-sky"><Icon size={22} aria-hidden="true" /></span>
                   <h2 id={`${f.id}-t`} className="s-h3 mt-6 text-[28px] text-ink sm:text-[32px]">{f.title}</h2>

@@ -2,7 +2,7 @@ import { ArrowRight, Compass, Plus, Smartphone } from 'lucide-react';
 import { Link, navigate } from '../router';
 import { PageHero, Reveal } from '../ui';
 import { FAQ } from '../content';
-import { startTour, showWelcome } from '../../onboarding/state';
+import { startTour, showWelcome, startSiteTour } from '../../onboarding/state';
 
 const IMG = (id) => `${import.meta.env.BASE_URL}help/${id}.jpg`;
 
@@ -61,10 +61,11 @@ export default function Help() {
     <>
       <PageHero crumb="Help" eyebrow="Help" title="How to use Global Market Pulse." intro="Short guides for the main features. Each takes about a minute.">
         <div className="mt-10 flex flex-col gap-4 sm:flex-row">
-          <button type="button" className="s-btn s-btn-primary" onClick={replay}><Compass size={18} aria-hidden="true" /> Take the 1-minute tour</button>
+          <button type="button" className="s-btn s-btn-primary" onClick={replay}><Compass size={18} aria-hidden="true" /> Take the dashboard tour</button>
+          <button type="button" className="s-btn s-btn-ghost" onClick={() => { window.scrollTo({ top: 0 }); startSiteTour(); }}>Take the website tour</button>
           <button type="button" className="s-btn s-btn-ghost" onClick={() => { showWelcome(); navigate('/app'); }}>Show the welcome screens</button>
         </div>
-        <nav aria-label="Guides on this page" className="mt-10">
+        <nav aria-label="Guides on this page" className="mt-10" data-site-tour="page">
           <ul className="flex flex-wrap gap-2">
             {GUIDES.map((g) => <li key={g.id}><Link to={`/help#${g.id}`} className="s-tag hover:text-ink">{g.title}</Link></li>)}
             <li><Link to="/help#install" className="s-tag hover:text-ink">Install on your phone</Link></li>

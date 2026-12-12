@@ -16,10 +16,10 @@ export default function UseCases() {
       </PageHero>
       <section className="s-section bg-white" aria-label="Use cases">
         <div className="s-container space-y-6">
-          {USE_CASES.map((u) => {
+          {USE_CASES.map((u, i) => {
             const Icon = ICONS[u.id];
             return (
-              <Reveal as="article" key={u.id} id={u.id} aria-labelledby={`${u.id}-t`} className="grid scroll-mt-24 grid-cols-12 gap-y-8 rounded-3xl border border-stone p-8 sm:p-12 lg:gap-x-12">
+              <Reveal as="article" key={u.id} id={u.id} data-site-tour={i === 0 ? 'page' : undefined} aria-labelledby={`${u.id}-t`} className="grid scroll-mt-24 grid-cols-12 gap-y-8 rounded-3xl border border-stone p-8 sm:p-12 lg:gap-x-12">
                 <div className="col-span-12 lg:col-span-5">
                   <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-mist text-navy ring-1 ring-stone"><Icon size={22} aria-hidden="true" /></span>
                   <p className="s-eyebrow mt-8">Example scenario</p>

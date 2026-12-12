@@ -3,6 +3,8 @@ import { CheckCircle2, Clock, MessageSquare, LifeBuoy, ArrowRight, Mail, Plus, X
 import { Link } from '../router';
 import { PageHero, postServer } from '../ui';
 import { WhatsAppIcon } from '../WhatsAppIcon';
+import InfoTip from '../../onboarding/InfoTip';
+import { SITE_TIPS } from '../../onboarding/content';
 import { COUNTRY_CODES, normalizePhone, formatPhone } from '../../utils/phone';
 
 const TOPICS = ['General question', 'Using the dashboard', 'Data & methodology', 'Partnership', 'Bug report', 'Other'];
@@ -38,8 +40,8 @@ function MethodChoice({ value, onChange }) {
     { id: 'whatsapp', label: 'WhatsApp', icon: WhatsAppIcon },
   ];
   return (
-    <fieldset>
-      <legend className="s-label">How would you like us to contact you?</legend>
+    <fieldset data-site-tour="page">
+      <legend className="s-label flex items-center gap-2">How would you like us to contact you? <InfoTip tone="site" size={16} label="About contact options" text={SITE_TIPS.contactMethod} /></legend>
       <div className="grid grid-cols-2 gap-3">
         {opts.map((o) => (
           <label key={o.id} className={`flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 text-base font-semibold transition-colors focus-within:ring-2 focus-within:ring-link/30 ${value === o.id ? 'border-link bg-[#F0F9FF] text-ink ring-1 ring-link' : 'border-[#64748B] bg-white text-slate hover:border-navy'}`}>
@@ -53,10 +55,12 @@ function MethodChoice({ value, onChange }) {
   );
 }
 
-function Field({ id, label, error, hint, children }) {
+function Field({ id, label, error, hint, tip, children }) {
   return (
     <div>
-      <label htmlFor={id} className="s-label">{label}</label>
+      {tip ? (
+        <div className="flex items-center gap-2"><label htmlFor={id} className="s-label">{label}</label><span className="mb-2"><InfoTip tone="site" size={16} label={`About ${label}`} text={tip} /></span></div>
+      ) : <label htmlFor={id} className="s-label">{label}</label>}
       {hint && <p id={`${id}-hint`} className="-mt-1 mb-2 text-sm text-slate">{hint}</p>}
       {children}
       {error && <p id={`${id}-err`} className="mt-2 text-sm font-medium text-[#B91C1C]">{error}</p>}
@@ -135,7 +139,7 @@ export default function Contact() {
                       <input id="email" type="email" className="s-input" autoComplete="email" inputMode="email" autoCapitalize="off" spellCheck={false} placeholder="name@example.com" value={v.email} onChange={set('email')} aria-invalid={errors.email ? 'true' : undefined} aria-describedby={describe('email')} required={preferred} />
                     </Field>
                   ) : (
-                    <Field key="phone" id="phone" label={`WhatsApp number${tag}`} error={errors.phone} hint="Pick your country code, then type your number.">
+                    <Field key="phone" id="phone" label={`WhatsApp number${tag}`} error={errors.phone} hint="Pick your country code, then type your number." tip={SITE_TIPS.whatsappNumber}>
                       <div className="flex gap-2">
                         <label htmlFor="cc" className="sr-only">Country code</label>
                         <select id="cc" className="s-input w-[8.5rem] shrink-0 px-3" autoComplete="tel-country-code" value={v.cc} onChange={set('cc')}>
