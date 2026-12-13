@@ -154,3 +154,63 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # A second copy of the website on Cloudflare Pages, at an address without the GitHub
+  # account name (global-market-pulse.pages.dev). It never blocks the GitHub Pages copy.
+  cloudflare-pages:
+    needs: [reference, test, server]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      PROJECT: global-market-pulse
+    steps:
+      - uses: actions/checkout@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+      - uses: actions/download-artifact@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          name: reference
+          path: src/data
+      - uses: actions/setup-node@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+      - name: Create the Pages project (first run only) and find its address
+        id: project
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          api=https://api.cloudflare.com/client/v4
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          acct=$(curl -s -H "$auth" "$api/accounts" | jq -r '.result[0].id // empty')
+          echo "CLOUDFLARE_ACCOUNT_ID=$acct" >> "$GITHUB_ENV"
+          info=$(curl -s -H "$auth" "$api/accounts/$acct/pages/projects/$PROJECT")
+          if [ "$(echo "$info" | jq -r '.success')" != "true" ]; then
+            echo "Creating Pages project $PROJECT"
+            info=$(curl -s -X POST -H "$auth" -H "Content-Type: application/json" \
+              --data "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" "$api/accounts/$acct/pages/projects")
+          fi
+          sub=$(echo "$info" | jq -r '.result.subdomain // empty')
+          if [ -z "$sub" ]; then
+            echo "$info" | jq -c '.errors'
+            echo "::error::Could not create the Cloudflare Pages project. The Cloudflare API token needs the 'Cloudflare Pages: Edit' permission."
+            echo "Cloudflare Pages: the API token needs the 'Cloudflare Pages: Edit' permission." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "url=https://$sub" >> "$GITHUB_OUTPUT"
+      - name: Build for the Pages address
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          npm ci
+          npm run build
+        env:
+          VITE_BASE: /
+          VITE_SITE_URL: ${{ steps.project.outputs.url }}
+          VITE_ALERT_SERVER: ${{ needs.server.outputs.url || 'https://gmp-alerts.rameen-malik22.workers.dev' }}
+      - name: Publish to Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          npx -y wrangler@4.42.0 pages deploy dist --project-name "$PROJECT" --branch main --commit-dirty=true
+          echo "Website (Cloudflare Pages): ${{ steps.project.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"

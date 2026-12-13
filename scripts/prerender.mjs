@@ -44,5 +44,5 @@ fs.writeFileSync(path.join(dist, '404.html'), render('/404', NOT_FOUND));
 const today = new Date().toISOString().slice(0, 10);
 const urls = pages.filter(([, m]) => !m.noindex).map(([p]) => `  <url><loc>${SITE_URL}${p === '/' ? '/' : `${p}/`}</loc><lastmod>${today}</lastmod></url>`);
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
-fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /global-market-pulse/inbox\nSitemap: ${SITE_URL}/sitemap.xml\n`);
+fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: ${new URL(SITE_URL).pathname.replace(/\/$/, '')}/inbox\nSitemap: ${SITE_URL}/sitemap.xml\n`);
 console.log(`prerendered ${pages.length} pages + 404, sitemap and robots`);

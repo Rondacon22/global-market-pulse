@@ -5,7 +5,10 @@
  * previews see the right title and description without running JavaScript.
  */
 export const SITE_NAME = 'Global Market Pulse';
-export const SITE_URL = 'https://rondacon22.github.io/global-market-pulse';
+// Each copy of the site names its own address (set by the deploy workflow);
+// the GitHub Pages address is the fallback.
+const ENV_SITE_URL = (typeof process !== 'undefined' && process.env?.VITE_SITE_URL) || (import.meta.env ? import.meta.env.VITE_SITE_URL : '');
+export const SITE_URL = (ENV_SITE_URL || 'https://rondacon22.github.io/global-market-pulse').replace(/\/$/, '');
 
 export const PAGES = {
   '/': {

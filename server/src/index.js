@@ -48,7 +48,12 @@ function allowedOrigin(req, env) {
   const origin = req.headers.get('Origin');
   if (!origin) return null;
   const list = (env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
-  return list.includes(origin) ? origin : null;
+  // An entry may hold one * (e.g. https://global-market-pulse*.pages.dev) for the
+  // Cloudflare Pages copy of the site and its preview addresses.
+  const match = (entry) => (entry.includes('*')
+    ? new RegExp(`^${entry.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[a-z0-9.-]*')}$`).test(origin)
+    : entry === origin);
+  return list.some(match) ? origin : null;
 }
 
 function withCors(res, origin) {
