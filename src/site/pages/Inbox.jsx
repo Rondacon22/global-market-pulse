@@ -5,6 +5,7 @@ import { DATA_CONFIG } from '../../services/config';
 import { WhatsAppIcon } from '../WhatsAppIcon';
 import { formatPhone } from '../../utils/phone';
 import InboxAlerts from './InboxAlerts';
+import InboxBackups, { RestoreForm } from './InboxBackups';
 
 /** Private page for the site owner: contact messages and newsletter sign-ups. */
 export default function Inbox() {
@@ -63,6 +64,12 @@ export default function Inbox() {
             )}
             <button type="submit" className="s-btn s-btn-primary mt-6 w-full" disabled={busy || claimed === null}>{busy ? 'Checking…' : claimed === false ? 'Set password and open' : 'Open inbox'}</button>
           </form>
+          {claimed === false && DATA_CONFIG.alertServer && (
+            <details className="mx-auto mt-6 max-w-md">
+              <summary className="cursor-pointer text-sm font-semibold text-link">Lost your data? Restore a backup instead</summary>
+              <div className="mt-4 bg-white"><RestoreForm onRestored={() => { setClaimed(true); setConfirm(''); setPassword(''); }} /></div>
+            </details>
+          )}
         </div>
       </section>
     );
@@ -90,8 +97,8 @@ export default function Inbox() {
         </div>
         {error && <p role="alert" className="mt-4 text-sm text-[#B91C1C]">{error}</p>}
         <InboxAlerts notify={data.notify} busy={busy} call={call} />
-        <div role="tablist" aria-label="Inbox sections" className="mt-8 flex gap-2 border-b border-stone">
-          {[['messages', `Messages (${counts.new} new)`], ['subscribers', `Newsletter (${data.subscribers.length})`], ['problems', `Problems (${problems.length})`]].map(([id, label]) => (
+        <div role="tablist" aria-label="Inbox sections" className="mt-8 flex gap-2 overflow-x-auto whitespace-nowrap border-b border-stone">
+          {[['messages', `Messages (${counts.new} new)`], ['subscribers', `Newsletter (${data.subscribers.length})`], ['problems', `Problems (${problems.length})`], ['backups', 'Backups']].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`-mb-px border-b-2 px-4 py-3 text-[15px] font-semibold ${tab === id ? 'border-navy text-ink' : 'border-transparent text-slate hover:text-ink'}`}>{label}</button>
           ))}
         </div>
@@ -168,6 +175,7 @@ export default function Inbox() {
           </ul>
           </>
         )}
+        {tab === 'backups' && <InboxBackups password={password} />}
         {tab === 'problems' && (
           <div className="mt-6">
             <p className="s-body">Errors that visitors’ browsers ran into, sent automatically. No personal details are included. The same problem is counted, not repeated.</p>

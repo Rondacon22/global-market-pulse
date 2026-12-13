@@ -25,6 +25,7 @@ import { paceAlerts, summaryAfter } from '../../src/engine/pace.js';
 import { handleInbox, initInboxTables } from './inbox.js';
 import { handleAccounts, initAccountTables } from './accounts.js';
 import { handleChat } from './chat.js';
+import { initBackupTables, makeBackup, verifyGithubToken } from './backup.js';
 
 // Free assistant: one request per question. Keeps one visitor from using up the shared free daily allowance.
 const CHAT_PER_IP_PER_HOUR = 30;
@@ -132,6 +133,7 @@ export class Market extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, endpoint TEXT NOT NULL, payload TEXT NOT NULL, urgency TEXT NOT NULL, created INTEGER NOT NULL)`);
     initInboxTables(this.sql);
     initAccountTables(this.sql);
+    initBackupTables(this.sql);
     this.sim = null;
     this.engine = new AlertEngine();
     this.vapid = null;
@@ -317,6 +319,13 @@ export class Market extends DurableObject {
 
     if (req.method === 'POST' && pathname === '/api/ping') return json({ ok: true });
 
+    // The weekly backup workflow on GitHub (verified by GitHub's own signed token).
+    if (req.method === 'GET' && pathname === '/api/backup') {
+      const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      if (!(await verifyGithubToken(token, this.env))) return json({ error: 'not allowed' }, 403);
+      return json(await makeBackup(this.sql));
+    }
+
     const inbox = await handleInbox(this.sql, req, pathname, {
       checkEndpoint: (endpoint) => {
         try {
@@ -327,6 +336,7 @@ export class Market extends DurableObject {
       },
       push: async (subscription, payload) => sendPush(subscription, payload, await this.vapidKeys(), { urgency: 'high', ttl: 86400 }),
       vapidPublicKey: async () => (await this.vapidKeys()).publicKey,
+      transact: (fn) => this.ctx.storage.transactionSync(fn),
     });
     if (inbox) return inbox;
 

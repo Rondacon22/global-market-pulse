@@ -9,7 +9,20 @@ import path from 'node:path';
 import { PAGES, APP_TABS, NOT_FOUND, SITE_URL, SITE_NAME } from '../src/site/meta.js';
 
 const dist = path.resolve('dist');
-const shell = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+// The GitHub Pages copy forwards visitors to the main address (VITE_REDIRECT_TO), keeping
+// the page they asked for and the settings saved in their browser (watchlist, routes…).
+const REDIRECT = (process.env.VITE_REDIRECT_TO || '').replace(/\/$/, '');
+const BASE = process.env.VITE_BASE || '/';
+const forward = REDIRECT ? `<script>(function(){try{var t=${JSON.stringify(REDIRECT)},b=${JSON.stringify(BASE)},p=location.pathname;
+if(p.indexOf(b)===0)p='/'+p.slice(b.length);var q=location.search,d={},n=0;
+for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/^gmp/.test(k)&&!/^gmp:(lastNotify|ownerAlerts)/.test(k)){d[k]=localStorage.getItem(k);n++;}}
+var s=n?encodeURIComponent(JSON.stringify(d)):'';if(s.length>8000)s='';
+location.replace(t+p+q+(s?(q?'&':'?')+'gmp-import='+s:'')+location.hash);}catch(e){}})();</script>` : '';
+// On the main address: take over those settings once, without replacing anything already saved here.
+const welcome = `<script>(function(){try{var u=new URL(location.href),s=u.searchParams.get('gmp-import');if(!s)return;
+var d=JSON.parse(s);for(var k in d){if(/^gmp/.test(k)&&localStorage.getItem(k)===null)localStorage.setItem(k,d[k]);}
+u.searchParams.delete('gmp-import');history.replaceState(history.state,'',u.pathname+u.search+u.hash);}catch(e){}})();</script>`;
+const shell = fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace('<head>', `<head>\n    ${forward}${welcome}`);
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 function render(urlPath, meta) {

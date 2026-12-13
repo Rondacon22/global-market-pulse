@@ -153,7 +153,7 @@ function SignedOut({ account, onRecoveryCode }) {
         {mode === 'signin' && <button type="button" className="font-semibold text-accent hover:underline" onClick={() => setMode('recover')}>Forgot your password?</button>}
         {mode === 'recover' && <button type="button" className="font-semibold text-accent hover:underline" onClick={() => setMode('signin')}>Back to sign in</button>}
       </div>
-      {mode === 'signup' && <p className="mt-3 text-[11px] leading-relaxed text-muted">We store your username, a scrambled (hashed) password and the items listed above. Nothing else, and no tracking.</p>}
+      {mode === 'signup' && <p className="mt-3 text-[11px] leading-relaxed text-muted">We store your username, a scrambled (hashed) password and the items listed above. Nothing else, and no tracking. By creating an account you agree to the{' '}<a href={`${import.meta.env.BASE_URL}terms/`} target="_blank" rel="noreferrer" className="font-semibold text-accent hover:underline">terms</a> and{' '}<a href={`${import.meta.env.BASE_URL}privacy/`} target="_blank" rel="noreferrer" className="font-semibold text-accent hover:underline">privacy policy</a>.</p>}
     </form>
   );
 }

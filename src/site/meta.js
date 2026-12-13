@@ -8,7 +8,7 @@ export const SITE_NAME = 'Global Market Pulse';
 // Each copy of the site names its own address (set by the deploy workflow);
 // the GitHub Pages address is the fallback.
 const ENV_SITE_URL = (typeof process !== 'undefined' && process.env?.VITE_SITE_URL) || (import.meta.env ? import.meta.env.VITE_SITE_URL : '');
-export const SITE_URL = (ENV_SITE_URL || 'https://rondacon22.github.io/global-market-pulse').replace(/\/$/, '');
+export const SITE_URL = (ENV_SITE_URL || 'https://globalmarketpulse.pages.dev').replace(/\/$/, '');
 
 export const PAGES = {
   '/': {
@@ -45,6 +45,16 @@ export const PAGES = {
     label: 'Help',
     title: 'Help and guides — How to use the dashboard | Global Market Pulse',
     description: 'Short step-by-step guides: read the live map, get phone alerts, check weather impact, plan a route, ask the AI helper, and install the app.',
+  },
+  '/privacy': {
+    label: 'Privacy',
+    title: 'Privacy policy | Global Market Pulse',
+    description: 'What Global Market Pulse stores, where and why: no ads, no tracking cookies, no selling of data, and how to delete what you gave us.',
+  },
+  '/terms': {
+    label: 'Terms',
+    title: 'Terms of use | Global Market Pulse',
+    description: 'The simple terms for using Global Market Pulse: simulated market data, not financial advice, fair use and availability.',
   },
   '/inbox': {
     label: 'Inbox',

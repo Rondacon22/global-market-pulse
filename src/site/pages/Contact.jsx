@@ -173,7 +173,7 @@ export default function Contact() {
                 </div>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                   <button type="submit" className="s-btn s-btn-primary" disabled={status.state === 'sending'}>{status.state === 'sending' ? 'Sending…' : 'Send message'}</button>
-                  <p className="text-sm text-slate">We only use your details to reply. See <Link to="/about#privacy" className="s-link font-medium">privacy</Link>.</p>
+                  <p className="text-sm text-slate">We only use your details to reply. See <Link to="/privacy" className="s-link font-medium">privacy</Link>.</p>
                 </div>
               </form>
             )}

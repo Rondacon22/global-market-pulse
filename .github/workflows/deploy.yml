@@ -138,6 +138,10 @@ jobs:
         env:
           # Pages live at /global-market-pulse/, so asset and page URLs need that prefix.
           VITE_BASE: /${{ github.event.repository.name }}/
+          # globalmarketpulse.pages.dev is the main address: search engines are pointed there,
+          # and visitors to this GitHub copy are forwarded there (page and saved settings kept).
+          VITE_SITE_URL: https://globalmarketpulse.pages.dev
+          VITE_REDIRECT_TO: https://globalmarketpulse.pages.dev
           # Fall back to the known server address if this run's server step was skipped or failed.
           VITE_ALERT_SERVER: ${{ needs.server.outputs.url || 'https://gmp-alerts.rameen-malik22.workers.dev' }}
       - uses: actions/configure-pages@v5

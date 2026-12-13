@@ -65,6 +65,7 @@ export default function About() {
           <div className="col-span-12 lg:col-span-5">
             <p className="s-eyebrow" data-site-tour="page">Privacy</p>
             <h2 id="privacy-title" className="s-h2 mt-4 text-ink">We keep as little as possible.</h2>
+            <p className="s-body mt-6">The full details are in our <Link to="/privacy" className="s-link">privacy policy</Link> and <Link to="/terms" className="s-link">terms of use</Link>.</p>
           </div>
           <ul className="col-span-12 space-y-6 lg:col-span-7">
             {[

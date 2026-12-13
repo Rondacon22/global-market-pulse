@@ -9,7 +9,7 @@ const { spawn } = require('node:child_process');
 const { chromium, devices } = require('playwright');
 
 const PORT = 4199;
-const PAGES = ['/', '/features/', '/use-cases/', '/insights/', '/about/', '/help/', '/contact/', '/inbox/'];
+const PAGES = ['/', '/features/', '/use-cases/', '/insights/', '/about/', '/help/', '/contact/', '/privacy/', '/terms/', '/inbox/'];
 const TABS = ['Live map', 'Weather', 'Routes', 'Sectors & trends', 'Demographics', 'Compare', 'Alerts'];
 // The alert server may be unreachable from the test machine; the site falls back to local mode.
 const NOISE = /Failed to load resource|net::ERR|CORS|Access-Control|open-meteo|fetch|sync\]|falling back/i;

@@ -24,6 +24,7 @@
  */
 
 import { normalizePhone } from '../../src/utils/phone.js';
+import { backupKey, makeBackup, restoreBackup } from './backup.js';
 
 const MAX_MESSAGES = 500;
 const MAX_SUBSCRIBERS = 5000;
@@ -175,6 +176,12 @@ export async function handleInbox(sql, req, pathname, hooks = {}) {
   // ---- /api/inbox (owner only) ----
   const password = typeof body.password === 'string' ? body.password : '';
   const row = sql.exec('SELECT salt, hash FROM owner WHERE k = ?', 'inbox').toArray()[0];
+  // Restoring a backup into an inbox that has no password yet (e.g. after data loss).
+  // Safe: whoever opens an empty inbox first can set its password anyway.
+  if (body.action === 'restore' && !row) {
+    const r = await restoreBackup(sql, body.backup, body.key, hooks.transact);
+    return json(r, r.error ? 400 : 200);
+  }
   if (body.action === 'claim') {
     if (row) return json({ error: 'This inbox already has a password.' }, 409);
     if (password.length < 10 || password.length > 200) return json({ error: 'Choose a password of at least 10 characters.' }, 400);
@@ -182,8 +189,15 @@ export async function handleInbox(sql, req, pathname, hooks = {}) {
     sql.exec('INSERT INTO owner (k, salt, hash) VALUES (?, ?, ?)', 'inbox', b64(salt), await hashPassword(password, salt));
   } else {
     if (!row) return json({ error: 'No password has been set yet.', unclaimed: true }, 409);
-    if (overLimit('login', LOGIN_PER_IP_PER_HOUR)) return json({ error: 'Too many attempts. Please try again in an hour.' }, 429);
-    if (!sameString(await hashPassword(password, unb64(row.salt)), row.hash)) return json({ error: 'Wrong password.' }, 401);
+    // Only wrong passwords count towards the limit, so normal use of the inbox never locks the owner out.
+    const failKey = `login:${ip}:${hour}`;
+    sql.exec('DELETE FROM quota WHERE exp < ?', now);
+    const fails = sql.exec('SELECT n FROM quota WHERE k = ?', failKey).toArray()[0]?.n || 0;
+    if (fails >= LOGIN_PER_IP_PER_HOUR) return json({ error: 'Too many wrong passwords. Please try again in an hour.' }, 429);
+    if (!sameString(await hashPassword(password, unb64(row.salt)), row.hash)) {
+      overLimit('login', LOGIN_PER_IP_PER_HOUR);
+      return json({ error: 'Wrong password.' }, 401);
+    }
   }
 
   if (body.action === 'notify_on') {
@@ -201,6 +215,12 @@ export async function handleInbox(sql, req, pathname, hooks = {}) {
   let tested = null;
   if (body.action === 'notify_test') {
     tested = await notifyOwner(sql, hooks, { title: '✉️ Test: new messages will look like this', body: 'Contact form notifications are working on this device.', tag: 'gmp-inbox-test', url: 'inbox/' }, body.endpoint);
+  }
+  if (body.action === 'backup_key') return json({ ok: true, key: backupKey(sql) });
+  if (body.action === 'backup_download') return json({ ok: true, backup: await makeBackup(sql) });
+  if (body.action === 'restore') {
+    const r = await restoreBackup(sql, body.backup, body.key, hooks.transact);
+    return json(r, r.error ? 400 : 200);
   }
   if (body.action === 'delete' && Number.isInteger(body.id)) sql.exec('DELETE FROM messages WHERE id = ?', body.id);
   if (body.action === 'status' && Number.isInteger(body.id) && STATUSES.includes(body.status)) sql.exec('UPDATE messages SET status = ? WHERE id = ?', body.status, body.id);

@@ -1,0 +1,40 @@
+name: Backup
+
+# Weekly locked (encrypted) copy of the site's saved data: contact messages,
+# newsletter sign-ups, accounts and alert subscriptions. Only the inbox's
+# backup key can open it. Kept for 90 days; restore it in the inbox (Backups tab).
+on:
+  schedule:
+    - cron: '41 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # proves to the alert server that this request comes from this repository
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the locked backup
+        env:
+          SERVER: https://gmp-alerts.rameen-malik22.workers.dev
+        run: |
+          token=$(curl -sf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=gmp-backup" | jq -r .value)
+          name="global-market-pulse-backup-$(date -u +%F).json"
+          mkdir -p out
+          for try in 1 2 3; do
+            code=$(curl -s -o "out/$name" -w '%{http_code}' -H "Authorization: Bearer $token" "$SERVER/api/backup")
+            [ "$code" = 200 ] && break
+            echo "Attempt $try: HTTP $code"; sleep 20
+          done
+          if [ "$code" != 200 ]; then echo "::error::The alert server did not return a backup (HTTP $code)."; cat "out/$name"; exit 1; fi
+          jq -e '.format == "global-market-pulse-backup" and (.data | length > 0)' "out/$name" > /dev/null
+          echo "Saved $name: $(jq -c .counts "out/$name")" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: out/${{ env.NAME }}
+          retention-days: 90

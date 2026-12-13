@@ -8,6 +8,7 @@ import Insights from './site/pages/Insights';
 import About from './site/pages/About';
 import Contact from './site/pages/Contact';
 import Help from './site/pages/Help';
+import { Privacy, Terms } from './site/pages/Legal';
 import { PageHero } from './site/ui';
 import { WelcomeGate } from './onboarding/Welcome';
 import ErrorBoundary from './ErrorBoundary';
@@ -17,7 +18,7 @@ import ErrorBoundary from './ErrorBoundary';
 const Dashboard = lazy(() => import('./App'));
 const Inbox = lazy(() => import('./site/pages/Inbox'));
 
-const PAGES = { '/': Home, '/features': Features, '/use-cases': UseCases, '/insights': Insights, '/about': About, '/contact': Contact, '/help': Help, '/inbox': Inbox };
+const PAGES = { '/': Home, '/features': Features, '/use-cases': UseCases, '/insights': Insights, '/about': About, '/contact': Contact, '/help': Help, '/privacy': Privacy, '/terms': Terms, '/inbox': Inbox };
 
 function NotFound() {
   return (
