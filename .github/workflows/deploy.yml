@@ -186,19 +186,36 @@ jobs:
           auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
           acct=$(curl -s -H "$auth" "$api/accounts" | jq -r '.result[0].id // empty')
           echo "CLOUDFLARE_ACCOUNT_ID=$acct" >> "$GITHUB_ENV"
-          info=$(curl -s -H "$auth" "$api/accounts/$acct/pages/projects/$PROJECT")
-          if [ "$(echo "$info" | jq -r '.success')" != "true" ]; then
-            echo "Creating Pages project $PROJECT"
-            info=$(curl -s -X POST -H "$auth" -H "Content-Type: application/json" \
-              --data "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}" "$api/accounts/$acct/pages/projects")
-          fi
-          sub=$(echo "$info" | jq -r '.result.subdomain // empty')
+          # Prefer a name whose address has no extra letters. Cloudflare adds a random
+          # ending (e.g. -1cw) when someone else already has the plain address.
+          for name in globalmarketpulse global-market-pulse; do
+            info=$(curl -s -H "$auth" "$api/accounts/$acct/pages/projects/$name")
+            created=no
+            if [ "$(echo "$info" | jq -r '.success')" != "true" ]; then
+              for try in 1 2 3; do
+                info=$(curl -s -X POST -H "$auth" -H "Content-Type: application/json" \
+                  --data "{\"name\":\"$name\",\"production_branch\":\"main\"}" "$api/accounts/$acct/pages/projects")
+                [ "$(echo "$info" | jq -r '.success')" = "true" ] && break
+                echo "$info" | jq -c '.errors'; sleep 10
+                info=$(curl -s -H "$auth" "$api/accounts/$acct/pages/projects/$name")
+                [ "$(echo "$info" | jq -r '.success')" = "true" ] && break
+              done
+              created=yes
+            fi
+            sub=$(echo "$info" | jq -r '.result.subdomain // empty')
+            echo "$name -> ${sub:-none}"
+            if [ "$sub" = "$name.pages.dev" ] || { [ -n "$sub" ] && [ "$name" = global-market-pulse ]; }; then break; fi
+            if [ "$created" = yes ] && [ -n "$sub" ]; then
+              curl -s -X DELETE -H "$auth" "$api/accounts/$acct/pages/projects/$name" > /dev/null
+            fi
+            sub=""
+          done
           if [ -z "$sub" ]; then
-            echo "$info" | jq -c '.errors'
             echo "::error::Could not create the Cloudflare Pages project. The Cloudflare API token needs the 'Cloudflare Pages: Edit' permission."
             echo "Cloudflare Pages: the API token needs the 'Cloudflare Pages: Edit' permission." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
+          echo "PROJECT=$name" >> "$GITHUB_ENV"
           echo "url=https://$sub" >> "$GITHUB_OUTPUT"
       - name: Build for the Pages address
         if: env.CLOUDFLARE_API_TOKEN != ''
@@ -214,3 +231,17 @@ jobs:
         run: |
           npx -y wrangler@4.42.0 pages deploy dist --project-name "$PROJECT" --branch main --commit-dirty=true
           echo "Website (Cloudflare Pages): ${{ steps.project.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the published copy in a browser
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          sleep 20
+          node scripts/smoke.cjs "${{ steps.project.outputs.url }}"
+          # The alert server must accept requests from this address (contact form, inbox, accounts).
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H "Origin: ${{ steps.project.outputs.url }}" \
+            -H "Access-Control-Request-Method: POST" "${{ needs.server.outputs.url || 'https://gmp-alerts.rameen-malik22.workers.dev' }}/api/contact")
+          allow=$(curl -s -D - -o /dev/null -X OPTIONS -H "Origin: ${{ steps.project.outputs.url }}" \
+            -H "Access-Control-Request-Method: POST" "${{ needs.server.outputs.url || 'https://gmp-alerts.rameen-malik22.workers.dev' }}/api/contact" | grep -i access-control-allow-origin || true)
+          echo "Server check: $code $allow"
+          [ -n "$allow" ]
