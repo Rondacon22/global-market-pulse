@@ -28,6 +28,8 @@ const STARTER = {
   routes: DEFAULT_SAVED_ROUTES.map((r) => r.id),
 };
 
+const TOAST_GAP = 3 * 60e3; // routine pop-ups: at most one every 3 minutes
+
 export function MarketProvider({ children }) {
   const serviceRef = useRef(null);
   const engineRef = useRef(null);
@@ -71,6 +73,11 @@ export function MarketProvider({ children }) {
   const notifyRef = useRef({ prefs: notifyPrefs, watchlist: null });
   const [alerts, setAlerts] = useState([]); // history log, newest first
   const [toasts, setToasts] = useState([]);
+  // On-screen pop-ups: 'important' (default) | 'all' | 'off'. Kept per device.
+  const [popups, setPopups] = useState(() => load('popups', 'important'));
+  const popupsRef = useRef(popups);
+  popupsRef.current = popups;
+  const lastToastAt = useRef(0);
   const [unread, setUnread] = useState(0);
   const [refreshMs, setRefreshMs] = useState(DATA_CONFIG.refreshMs);
   const [nextRefreshAt, setNextRefreshAt] = useState(Date.now() + DATA_CONFIG.refreshMs);
@@ -108,6 +115,7 @@ export function MarketProvider({ children }) {
   useEffect(() => save('watchlist', watchlist), [watchlist]);
   useEffect(() => save('rules', rules), [rules]);
   useEffect(() => save('notifyPrefs', notifyPrefs), [notifyPrefs]);
+  useEffect(() => save('popups', popups), [popups]);
   notifyRef.current = { prefs: notifyPrefs, watchlist };
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -115,14 +123,29 @@ export function MarketProvider({ children }) {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  /**
+   * One pop-up at a time. Several alerts at once become one summary, and
+   * routine alerts wait at least TOAST_GAP since the last pop-up (they still
+   * show in the bell and the alert feed).
+   */
   const pushToasts = useCallback((list) => {
+    const mode = popupsRef.current;
+    if (mode === 'off') return;
+    const wl = notifyRef.current.watchlist?.countries || [];
+    const own = (a) => a.custom || a.routeId;
+    const pick = list.filter((a) => (mode === 'all'
+      ? own(a) || a.severity !== 'watch'
+      : own(a) || a.severity === 'critical' || (a.severity === 'warning' && wl.includes(a.iso3))));
+    if (!pick.length) return;
+    const now = Date.now();
+    if (!pick.some(own) && now - lastToastAt.current < TOAST_GAP) return;
+    lastToastAt.current = now;
     const rank = { critical: 3, warning: 2, watch: 1 };
-    const show = list
-      .filter((a) => a.custom || a.severity !== 'watch')
-      .sort((a, b) => Number(b.custom) - Number(a.custom) || rank[b.severity] - rank[a.severity])
-      .slice(0, 3);
-    if (!show.length) return;
-    setToasts((t) => [...show.map((a) => ({ ...a, toastId: `t-${a.id}` })), ...t].slice(0, 3));
+    const sorted = pick.slice().sort((a, b) => Number(own(b)) - Number(own(a)) || rank[b.severity] - rank[a.severity]);
+    const top = sorted[0];
+    setToasts([sorted.length === 1
+      ? { ...top, toastId: `t-${top.id}` }
+      : { ...top, toastId: `t-sum-${now}`, summary: sorted.length, places: [...new Set(sorted.map((a) => a.location))] }]);
   }, []);
 
   const ingest = useCallback((raised, { toast = true } = {}) => {
@@ -433,6 +456,7 @@ export function MarketProvider({ children }) {
     watchlist, toggleWatch,
     rules, addRule, removeRule, toggleRule,
     alerts, activeAlerts, clearAlerts: () => setAlerts([]),
+    popups, setPopups,
     toasts, dismissToast: (id) => setToasts((t) => t.filter((x) => x.toastId !== id)),
     unread, markRead: () => setUnread(0),
     refreshMs, setRefreshMs, nextRefreshAt, livePaused, setLivePaused, refreshNow: doRefresh, lastUpdated,

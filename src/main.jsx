@@ -1,6 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import Root from './Root';
 import './index.css';
+import { startErrorReporting } from './services/errorReport';
+
+startErrorReporting();
 
 // Scroll-reveal and count-up motion only when the visitor hasn't asked for reduced motion.
 if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');

@@ -10,6 +10,7 @@ import Contact from './site/pages/Contact';
 import Help from './site/pages/Help';
 import { PageHero } from './site/ui';
 import { WelcomeGate } from './onboarding/Welcome';
+import ErrorBoundary from './ErrorBoundary';
 
 // The dashboard (maps, charts, simulator) and the private inbox load only when opened.
 // The site pages are small, so they ship together and switch without layout shift.
@@ -55,7 +56,7 @@ export default function Root() {
   if (isApp) {
     return (
       <>
-        <Suspense fallback={<DashboardLoading />}><Dashboard /></Suspense>
+        <ErrorBoundary><Suspense fallback={<DashboardLoading />}><Dashboard /></Suspense></ErrorBoundary>
         <WelcomeGate />
       </>
     );
@@ -63,9 +64,11 @@ export default function Root() {
   const Page = PAGES[path] || NotFound;
   return (
     <SiteLayout>
-      <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
-        <Page />
-      </Suspense>
+      <ErrorBoundary key={path}>
+        <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
+          <Page />
+        </Suspense>
+      </ErrorBoundary>
     </SiteLayout>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Gauge, TrendingUp, TrendingDown, BellRing, CloudLightning, Ship, ChevronUp, ChevronDown } from 'lucide-react';
 import { useMarket } from '../store/MarketContext';
 import { REGIONS } from '../data/countries';
@@ -58,11 +58,28 @@ export default function KpiCards() {
     return { count: list.length, severe: list.filter((ev) => rank[assessImpact(ev).score] >= 2).length, top };
   }, [sim, cursorIdx, N, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const lanes = useMemo(() => {
-    const st = KEY_LANES.map((l) => ({ lane: l, ...laneStatus(sim, l) }));
-    const bad = st.filter((x) => x.status !== 'ok').sort((a, b) => (b.extra || 999) - (a.extra || 999));
-    return { bad, total: st.length };
-  }, [sim, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Planning 10 shipping lanes is the slowest part of this strip, so it runs only
+  // when weather or disruptions change (or every 6 minutes), while the phone is idle.
+  const laneSig = `${sim.weatherSeq}:${sim.disruptionSeq}:${Math.floor(sim.tick / 6)}`;
+  const [lanes, setLanes] = useState(null);
+  useEffect(() => {
+    let off = false;
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    // One lane per idle moment, so no single step is long enough to stall a tap.
+    const st = [];
+    let id;
+    const next = () => {
+      if (off) return;
+      const l = KEY_LANES[st.length];
+      st.push({ lane: l, ...laneStatus(sim, l) });
+      if (st.length < KEY_LANES.length) { id = idle(next, { timeout: 3000 }); return; }
+      const bad = st.filter((x) => x.status !== 'ok').sort((x, y) => (y.extra || 999) - (x.extra || 999));
+      setLanes({ bad, total: st.length });
+    };
+    id = idle(next, { timeout: 3000 });
+    return () => { off = true; cancel(id); };
+  }, [sim, laneSig]);
 
   const counts = activeAlerts.reduce((a, x) => ({ ...a, [x.severity]: (a[x.severity] || 0) + 1 }), {});
   const mood = data.score >= 60 ? 'Bullish' : data.score >= 52 ? 'Positive' : data.score >= 45 ? 'Neutral' : data.score >= 38 ? 'Cautious' : 'Bearish';
@@ -70,7 +87,7 @@ export default function KpiCards() {
 
   const [hidden, setHidden] = useState(readHidden);
   const toggle = () => setHidden((h) => { try { localStorage.setItem(HIDE_KEY, h ? '0' : '1'); } catch { /* ignore */ } return !h; });
-  const bad = lanes.bad[0];
+  const bad = lanes?.bad[0];
   const laneText = bad ? `${NODE_BY_ID[bad.lane.from].name.split(' (')[0]} → ${NODE_BY_ID[bad.lane.to].name.split(' (')[0]}: ${bad.status === 'rerouted' ? 'reroute' : bad.status}` : 'Key lanes running normally';
 
   if (hidden) {
@@ -102,12 +119,12 @@ export default function KpiCards() {
         <Kpi
           icon={Ship}
           label="Route problems"
-          tone={lanes.bad.length ? 'down' : 'up'}
+          tone={lanes?.bad.length ? 'down' : 'up'}
           onClick={() => { if (bad) setPlannerQuery({ from: bad.lane.from, to: bad.lane.to, mode: bad.lane.mode }); setTab('routes'); }}
-          detail={`${laneText}. Click to open the route planner.`}
+          detail={lanes ? `${laneText}. Click to open the route planner.` : 'Checking key shipping lanes. Click to open the route planner.'}
         >
-          <span className="num text-lg font-bold leading-none text-fg">{lanes.bad.length}</span>
-          <span className="text-xs text-muted">of {lanes.total} key lanes</span>
+          <span className="num text-lg font-bold leading-none text-fg">{lanes ? lanes.bad.length : '…'}</span>
+          <span className="text-xs text-muted">{lanes ? `of ${lanes.total} key lanes` : 'checking'}</span>
         </Kpi>
         <Kpi icon={BellRing} label="Alerts" tone="warn" onClick={() => setTab('alerts')} detail={`${counts.critical || 0} critical, ${counts.warning || 0} warning, ${counts.watch || 0} watch. Click to open alerts.`}>
           <span className="num text-lg font-bold leading-none text-fg">{activeAlerts.length}</span>

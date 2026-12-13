@@ -7,8 +7,14 @@
  *                         The preferred method's field is required; the other is optional.
  *   POST /api/newsletter  { email, website }
  *   GET  /api/inbox       → { claimed }
- *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe'
- *                                  | 'notify_on' | 'notify_off' | 'notify_test', id?, email?, subscription?, endpoint? }
+ *   POST /api/errors      { message, stack, page, browser }  crash reports from visitors' browsers
+ *   POST /api/inbox       { password, action: 'claim' | 'list' | 'delete' | 'unsubscribe' | 'status'
+ *                                  | 'notify_on' | 'notify_off' | 'notify_test' | 'problem_clear' | 'problems_clear',
+ *                           id?, status?, sig?, email?, subscription?, endpoint? }
+ *
+ * Crash reports hold no personal data: the error text, where in the code it
+ * happened, the page path (no query string) and the browser family. The same
+ * problem is counted, not stored twice. The owner is notified once per new problem.
  *
  * New contact messages are pushed straight to the owner's devices that turned on
  * "Notify me on this device" in the inbox (free Web Push; no email or WhatsApp service).
@@ -24,6 +30,9 @@ const MAX_SUBSCRIBERS = 5000;
 const CONTACT_PER_IP_PER_HOUR = 5;
 const NEWSLETTER_PER_IP_PER_HOUR = 5;
 const LOGIN_PER_IP_PER_HOUR = 10;
+const ERRORS_PER_IP_PER_HOUR = 20;
+const MAX_PROBLEMS = 100;
+const STATUSES = ['new', 'replied', 'done'];
 const PBKDF2_ITERATIONS = 100_000; // the Workers runtime maximum
 
 const EMAIL = /^[^\s@<>()[\]\\,;:"]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}$/;
@@ -35,6 +44,11 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 
 const clean = (s, max) => (typeof s === 'string' ? s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max) : '');
+
+async function sha1(text) {
+  const d = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 20);
+}
 
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -58,6 +72,9 @@ export function initInboxTables(sql) {
   const cols = sql.exec('PRAGMA table_info(messages)').toArray().map((c) => c.name);
   if (!cols.includes('contact_method')) sql.exec(`ALTER TABLE messages ADD COLUMN contact_method TEXT NOT NULL DEFAULT 'email'`);
   if (!cols.includes('phone')) sql.exec(`ALTER TABLE messages ADD COLUMN phone TEXT NOT NULL DEFAULT ''`);
+  if (!cols.includes('status')) sql.exec(`ALTER TABLE messages ADD COLUMN status TEXT NOT NULL DEFAULT 'new'`);
+  sql.exec(`CREATE TABLE IF NOT EXISTS problems (sig TEXT PRIMARY KEY, message TEXT NOT NULL, stack TEXT NOT NULL, page TEXT NOT NULL,
+    browser TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, count INTEGER NOT NULL)`);
   // The WhatsApp Business API integration was removed: drop its tables and data.
   ['wa_clicks', 'wa_users', 'wa_log', 'wa_seen'].forEach((t) => sql.exec(`DROP TABLE IF EXISTS ${t}`));
   sql.exec(`CREATE TABLE IF NOT EXISTS newsletter (email TEXT PRIMARY KEY, created INTEGER NOT NULL)`);
@@ -73,7 +90,7 @@ const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
  * hooks: { checkEndpoint(url) → error|null, push(subscription, payload) → { ok, gone }, vapidPublicKey() }
  */
 export async function handleInbox(sql, req, pathname, hooks = {}) {
-  if (!['/api/contact', '/api/newsletter', '/api/inbox'].includes(pathname)) return null;
+  if (!['/api/contact', '/api/newsletter', '/api/inbox', '/api/errors'].includes(pathname)) return null;
   const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
   const now = Date.now();
   const hour = Math.floor(now / 3_600_000);
@@ -123,6 +140,28 @@ export async function handleInbox(sql, req, pathname, hooks = {}) {
     return json({ ok: true });
   }
 
+  if (pathname === '/api/errors') {
+    if (overLimit('errors', ERRORS_PER_IP_PER_HOUR)) return json({ ok: true }); // quietly drop floods
+    const message = clean(body.message, 300);
+    if (!message) return json({ ok: true });
+    const stack = clean(body.stack, 1200);
+    const page = clean(String(body.page || '').split(/[?#]/)[0], 120) || '/';
+    const browser = clean(body.browser, 40) || 'Unknown';
+    const sig = await sha1(`${message}|${stack.split('\n')[0] || ''}`);
+    const seen = sql.exec('SELECT count FROM problems WHERE sig = ?', sig).toArray()[0];
+    if (seen) {
+      sql.exec('UPDATE problems SET last = ?, count = count + 1, page = ?, browser = ? WHERE sig = ?', now, page, browser, sig);
+    } else {
+      sql.exec('INSERT INTO problems (sig, message, stack, page, browser, first, last, count) VALUES (?, ?, ?, ?, ?, ?, ?, 1)', sig, message, stack, page, browser, now, now);
+      sql.exec('DELETE FROM problems WHERE sig NOT IN (SELECT sig FROM problems ORDER BY last DESC LIMIT ?)', MAX_PROBLEMS);
+      // A new kind of problem: tell the owner once (at most once an hour).
+      if (!overLimit('problem-note', 1)) {
+        await notifyOwner(sql, hooks, { title: '⚠️ New problem on the site', body: `${short(message, 120)}\nOn ${page} · ${browser}`, tag: 'gmp-problem', url: 'inbox/' });
+      }
+    }
+    return json({ ok: true });
+  }
+
   if (pathname === '/api/newsletter') {
     if (clean(body.website, 200)) return json({ ok: true });
     const email = clean(body.email, 254).toLowerCase();
@@ -164,11 +203,15 @@ export async function handleInbox(sql, req, pathname, hooks = {}) {
     tested = await notifyOwner(sql, hooks, { title: '✉️ Test: new messages will look like this', body: 'Contact form notifications are working on this device.', tag: 'gmp-inbox-test', url: 'inbox/' }, body.endpoint);
   }
   if (body.action === 'delete' && Number.isInteger(body.id)) sql.exec('DELETE FROM messages WHERE id = ?', body.id);
+  if (body.action === 'status' && Number.isInteger(body.id) && STATUSES.includes(body.status)) sql.exec('UPDATE messages SET status = ? WHERE id = ?', body.status, body.id);
+  if (body.action === 'problem_clear' && typeof body.sig === 'string') sql.exec('DELETE FROM problems WHERE sig = ?', body.sig);
+  if (body.action === 'problems_clear') sql.exec('DELETE FROM problems');
   if (body.action === 'unsubscribe' && typeof body.email === 'string') sql.exec('DELETE FROM newsletter WHERE email = ?', body.email.toLowerCase());
 
   return json({
     ok: true,
-    messages: sql.exec('SELECT id, created, name, email, phone, contact_method AS contactMethod, topic, body FROM messages ORDER BY id DESC LIMIT 200').toArray(),
+    messages: sql.exec('SELECT id, created, name, email, phone, contact_method AS contactMethod, topic, body, status FROM messages ORDER BY id DESC LIMIT 500').toArray(),
+    problems: sql.exec('SELECT sig, message, stack, page, browser, first, last, count FROM problems ORDER BY last DESC').toArray(),
     subscribers: sql.exec('SELECT email, created FROM newsletter ORDER BY created DESC').toArray(),
     notify: {
       devices: sql.exec('SELECT endpoint FROM owner_push').toArray().map((r) => r.endpoint),

@@ -36,10 +36,37 @@ jobs:
           name: reference
           path: src/data/reference.json
 
+  # Checks run before anything goes live. If one fails, neither the alert
+  # server nor the website is updated, and the live site stays as it was.
+  test:
+    needs: reference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: reference
+          path: src/data
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Market engine check
+        run: npm run test:engine
+      - name: Build a test copy
+        run: npm run build
+      - name: Install the test browser
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Browser checks (computer and phone)
+        run: npm run test:browser
+
   # Deploys the alert server (Cloudflare Worker) when the CLOUDFLARE_API_TOKEN
   # repository secret exists. Without it the site still deploys and simulates locally.
   server:
-    needs: reference
+    needs: [reference, test]
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.deploy.outputs.url }}
@@ -91,9 +118,10 @@ jobs:
         run: echo "No CLOUDFLARE_API_TOKEN secret set; skipping alert server deploy." >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    needs: [reference, server]
-    # Publish the site even if the alert server step fails (it then runs locally in each browser).
-    if: ${{ !cancelled() }}
+    needs: [reference, test, server]
+    # Publish the site even if the alert server step fails (it then runs locally in each browser),
+    # but never when the checks failed.
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +134,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:engine
       - run: npm run build
         env:
           # Pages live at /global-market-pulse/, so asset and page URLs need that prefix.

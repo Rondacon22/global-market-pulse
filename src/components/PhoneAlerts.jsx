@@ -45,7 +45,7 @@ export function notifyStatus(prefs) {
 }
 
 export default function PhoneAlerts() {
-  const { notifyPrefs: prefs, setNotifyPrefs, watchlist, pushState, service } = useMarket();
+  const { notifyPrefs: prefs, setNotifyPrefs, watchlist, pushState, service, popups, setPopups } = useMarket();
   const closedOk = pushState === 'active';
   const [perm, setPerm] = useState(permission());
   const [msg, setMsg] = useState('');
@@ -86,9 +86,9 @@ export default function PhoneAlerts() {
 
   return (
     <Card
-      title="Phone alerts"
+      title="Pop-ups & phone alerts"
       info={TIPS.phoneAlerts}
-      subtitle="Get a notification on your phone when a market crosses a risk threshold"
+      subtitle="Choose how often alerts interrupt you, here and on your phone"
       icon={Smartphone}
       actions={(
         <span className={`badge ${on ? 'bg-up/15 text-up ring-1 ring-up/30' : 'bg-raised text-muted ring-1 ring-line'}`}>
@@ -98,6 +98,23 @@ export default function PhoneAlerts() {
     >
       {asking && <PermissionPrompt onAllow={allow} onLater={() => setAsking(false)} />}
       <div className="space-y-4">
+        <div id="popup-settings" className="scroll-mt-24">
+          <div className="label">Pop-ups on this screen</div>
+          <Segmented
+            options={[{ id: 'important', label: 'Important only' }, { id: 'all', label: 'All warnings' }, { id: 'off', label: 'Off' }]}
+            value={popups}
+            onChange={setPopups}
+            className="w-full [&>button]:flex-1"
+          />
+          <p className="mt-1.5 text-xs text-muted">
+            {popups === 'important' && 'Only critical alerts, your own rules, saved routes and warnings for your watchlist. One at a time.'}
+            {popups === 'all' && 'Every warning and critical alert, one at a time, at most every 3 minutes.'}
+            {popups === 'off' && 'No pop-ups. New alerts still appear in the bell and the alert feed.'}
+          </p>
+        </div>
+
+        <div className="label !mb-0 border-t border-line pt-3">Phone alerts</div>
+
         {/* iPhone / iPad: notifications only exist for installed web apps */}
         {ios && !standalone && (
           <div className="rounded-lg border border-accent/30 bg-accent/5 p-3 text-sm">
@@ -178,6 +195,7 @@ export default function PhoneAlerts() {
           <div className="mt-2 divide-y divide-line/60">
             <Toggle id="np-watched" label="Watchlist countries only" hint={`${watchlist.countries.length} countries on your watchlist`} checked={prefs.watchedOnly} onChange={(v) => set({ watchedOnly: v })} disabled={!on} />
             <Toggle id="np-custom" label="My custom alert rules" hint="Always notify when one of your rules triggers" checked={prefs.custom} onChange={(v) => set({ custom: v })} disabled={!on} />
+            <Toggle id="np-calm" label="Calm mode" hint="At most one notification every 15 minutes. Critical alerts and your own rules always come through." checked={prefs.pace !== 'every'} onChange={(v) => set({ pace: v ? 'calm' : 'every' })} disabled={!on} />
             <Toggle id="np-vibrate" label="Vibrate" hint="On supported Android phones" checked={prefs.vibrate} onChange={(v) => set({ vibrate: v })} disabled={!on} />
           </div>
         </div>

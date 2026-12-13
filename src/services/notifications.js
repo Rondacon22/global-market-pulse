@@ -9,6 +9,7 @@
  */
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
 import { fmtChange, SEVERITY } from '../engine/alertEngine';
+import { paceAlerts, summaryAfter } from '../engine/pace';
 
 export const DEFAULT_NOTIFY_PREFS = {
   enabled: false,
@@ -16,6 +17,7 @@ export const DEFAULT_NOTIFY_PREFS = {
   watchedOnly: false,
   custom: true, // always notify for the user's own rules
   vibrate: true,
+  pace: 'calm', // 'calm' | 'every' (see engine/pace.js)
 };
 
 export function isSupported() {
@@ -91,13 +93,19 @@ export function filterForNotify(alerts, prefs, watchlist) {
 }
 
 /** Show notifications for a batch of new alerts. More than 3 collapse into one summary. */
-export async function notifyAlerts(alerts, prefs) {
-  if (!alerts.length || permission() !== 'granted') return;
+export async function notifyAlerts(all, prefs) {
+  if (!all.length || permission() !== 'granted') return;
+  let lastAt = 0;
+  try { lastAt = Number(localStorage.getItem('gmp:lastNotify')) || 0; } catch { /* ignore */ }
+  const paced = paceAlerts(all, { pace: prefs.pace, lastAt });
+  try { localStorage.setItem('gmp:lastNotify', String(paced.lastAt)); } catch { /* ignore */ }
+  const alerts = paced.list;
+  if (!alerts.length) return;
   const vibrate = prefs.vibrate ? [180, 80, 180] : undefined;
   const rank = (a) => SEVERITY[a.severity].rank + (a.custom ? 10 : 0);
   const sorted = alerts.slice().sort((a, b) => rank(b) - rank(a));
 
-  if (sorted.length > 3) {
+  if (sorted.length > summaryAfter(prefs.pace)) {
     const top = sorted[0];
     const places = [...new Set(sorted.map((a) => a.location))];
     await show(`${SEVERITY[top.severity].emoji} ${sorted.length} new market alerts`, {

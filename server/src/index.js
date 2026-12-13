@@ -21,6 +21,7 @@ import { AlertEngine, SEVERITY, CUSTOM_METRIC_BY_ID, fmtChange } from '../../src
 import { COUNTRY_BY_ISO3, flagEmoji } from '../../src/data/countries.js';
 import { NODE_BY_ID, MODE_BY_ID } from '../../src/data/logistics.js';
 import { sendPush, b64urlEncode } from './webpush.js';
+import { paceAlerts, summaryAfter } from '../../src/engine/pace.js';
 import { handleInbox, initInboxTables } from './inbox.js';
 import { handleAccounts, initAccountTables } from './accounts.js';
 import { handleChat } from './chat.js';
@@ -246,7 +247,13 @@ export class Market extends DurableObject {
           this.sql.exec('UPDATE subs SET data = ? WHERE endpoint = ?', JSON.stringify(sub), endpoint);
         }
       }
-      buildPayloads(list, p).forEach(({ payload, urgency }) => {
+      // Calm mode: at most one non-urgent push every 15 minutes (see engine/pace.js).
+      const paced = paceAlerts(list, { pace: p.pace, lastAt: sub.lastPush || 0, now: Date.now() });
+      if (paced.lastAt !== (sub.lastPush || 0)) {
+        sub.lastPush = paced.lastAt;
+        this.sql.exec('UPDATE subs SET data = ? WHERE endpoint = ?', JSON.stringify(sub), endpoint);
+      }
+      buildPayloads(paced.list, p).forEach(({ payload, urgency }) => {
         this.sql.exec('INSERT INTO queue (endpoint, payload, urgency, created) VALUES (?, ?, ?, ?)', endpoint, JSON.stringify(payload), urgency, Date.now());
       });
     });
@@ -404,6 +411,7 @@ export class Market extends DurableObject {
       watchedOnly: Boolean(p.watchedOnly),
       custom: p.custom !== false,
       vibrate: p.vibrate !== false,
+      pace: p.pace === 'every' ? 'every' : 'calm',
     };
     const watchlist = (Array.isArray(body.watchlist) ? body.watchlist : []).filter((iso) => COUNTRY_BY_ISO3[iso]).slice(0, 60);
     const rules = (Array.isArray(body.rules) ? body.rules : []).slice(0, 25).filter((r) => r
@@ -435,7 +443,7 @@ function buildPayloads(list, prefs) {
   const rank = (a) => SEVERITY[a.severity].rank + (a.custom ? 10 : 0);
   const sorted = list.slice().sort((a, b) => rank(b) - rank(a));
   const urgencyOf = (a) => (a.severity === 'critical' ? 'high' : 'normal');
-  if (sorted.length > 3) {
+  if (sorted.length > summaryAfter(prefs.pace)) {
     const top = sorted[0];
     const places = [...new Set(sorted.map((a) => a.location))];
     return [{

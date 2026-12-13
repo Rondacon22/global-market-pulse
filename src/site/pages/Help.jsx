@@ -21,7 +21,7 @@ export const GUIDES = [
     id: 'alerts',
     title: 'Get alerts on your phone',
     why: 'Hear about big changes without keeping the app open.',
-    steps: ['Open the Alerts tab.', 'In Phone alerts, tap “Turn on phone alerts”, then tap Allow.', 'Choose how serious an alert must be before your phone buzzes.', 'On iPhone, first add the app to your Home Screen (see below).'],
+    steps: ['Open the Alerts tab.', 'In “Pop-ups & phone alerts”, tap “Turn on phone alerts”, then Allow.', 'Choose how serious an alert must be before your phone buzzes.', 'On iPhone, first add the app to your Home Screen (see below).'],
     to: '/app/alerts/',
     cta: 'Open Alerts',
     alt: 'The Alerts tab with the Phone alerts card and the alert feed.',
