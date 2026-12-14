@@ -2,3 +2,4 @@ node_modules
 dist
 .env.local
 .env
+global-market-pulse-website.zip
