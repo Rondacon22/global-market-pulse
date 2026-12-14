@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2, Sparkles, UserRound } from 'lucide-react';
+import { Activity, Bell, Moon, Sun, Star, SlidersHorizontal, RefreshCw, Pause, Play, X, Undo2, Sparkles, UserRound, Compass } from 'lucide-react';
 import GlobalSearch from './GlobalSearch';
 import { Link } from '../site/router';
 import { HelpMenu } from '../onboarding/Onboarding';
+import { startTour } from '../onboarding/state';
 import { EMPTY } from '../onboarding/content';
 import { useMarket } from '../store/MarketContext';
 import { COUNTRY_BY_ISO3, flagEmoji } from '../data/countries';
@@ -201,6 +202,9 @@ export default function Header({ onToggleFilters }) {
             </button>
             {watchOpen && <WatchlistMenu onClose={() => setWatchOpen(false)} />}
           </div>
+          <button type="button" className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 text-xs font-semibold text-fg hover:border-accent hover:text-accent max-sm:w-8 max-sm:justify-center max-sm:px-0" onClick={() => { setTab('overview'); startTour(); }} title="Take a quick tour of the dashboard" aria-label="Take the tour">
+            <Compass size={14} aria-hidden="true" /><span className="hidden sm:inline">Take the tour</span>
+          </button>
           <span className="hidden sm:block"><HelpMenu /></span>
           <button type="button" className="icon-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Toggle theme" aria-label="Toggle dark mode">
             {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
